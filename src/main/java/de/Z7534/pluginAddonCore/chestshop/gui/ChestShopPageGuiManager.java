@@ -292,6 +292,11 @@ public final class ChestShopPageGuiManager {
 
         session.currentInventory = guiInv;
         viewer.openInventory(guiInv);
+        if (viewer.getOpenInventory().getTopInventory() != guiInv) {
+            session.closed = true;
+            activeBySignKey.remove(session.record.getSignKey(), session);
+            activeByViewer.remove(viewer.getUniqueId(), session);
+        }
     }
 
     private ItemStack createFillerItem(Material material) {
