@@ -1,0 +1,279 @@
+package de.Z7534.pluginAddonCore;
+
+import de.Z7534.pluginAddonCore.chestshop.config.ChestShopStorageConfig;
+import de.Z7534.pluginAddonCore.chestshop.config.PhoenixShopPrefixProvider;
+import de.Z7534.pluginAddonCore.chestshop.gui.ChestShopPageGuiManager;
+import de.Z7534.pluginAddonCore.chestshop.listener.ChestShopInventoryListener;
+import de.Z7534.pluginAddonCore.chestshop.listener.PhoenixShopChestShopListener;
+import de.Z7534.pluginAddonCore.chestshop.service.ChestShopPageService;
+import de.Z7534.pluginAddonCore.chestshop.storage.ChestShopBufferSynchronizer;
+import de.Z7534.pluginAddonCore.chestshop.storage.ChestShopStorageManager;
+import de.Z7534.pluginAddonCore.command.PluginAddonCoreCommand;
+import de.Z7534.pluginAddonCore.spawner.config.SellMultiplierConfig;
+import de.Z7534.pluginAddonCore.spawner.config.StackLimitConfig;
+import de.Z7534.pluginAddonCore.spawner.gui.SellPriceGuiPacketHook;
+import de.Z7534.pluginAddonCore.spawner.gui.SellPriceGuiTrackingListener;
+import de.Z7534.pluginAddonCore.spawner.listener.SpawnerSellMultiplierListener;
+import de.Z7534.pluginAddonCore.spawner.listener.SpawnerStackLimitListener;
+import de.Z7534.pluginAddonCore.spawner.service.SellMultiplierService;
+import de.Z7534.pluginAddonCore.spawner.service.StackLimitService;
+import org.bukkit.Bukkit;
+import org.bukkit.command.PluginCommand;
+import org.bukkit.event.HandlerList;
+import org.bukkit.plugin.PluginManager;
+import org.bukkit.plugin.java.JavaPlugin;
+
+/**
+ * Hauptklasse von PluginAddonCore:
+ * <ul>
+ *     <li>SmartSpawner-Modul: Per-Player &amp; Permission Stack-Limit sowie Sell-Multiplier inkl. Live-GUI-Preisanzeige (ProtocolLib)</li>
+ *     <li>PhoenixShop-Modul: Permission-basierte Multi-Page ChestShop-Lager mit automatischem Kisten-Sync</li>
+ * </ul>
+ */
+public final class PluginAddonCore extends JavaPlugin {
+
+    // --- SmartSpawner-Modul ---
+    private StackLimitConfig stackLimitConfig;
+    private StackLimitService stackLimitService;
+    private SellMultiplierConfig sellMultiplierConfig;
+    private SellMultiplierService sellMultiplierService;
+
+    private SpawnerStackLimitListener stackLimitListener;
+    private SpawnerSellMultiplierListener sellMultiplierListener;
+    private SellPriceGuiTrackingListener sellPriceGuiTrackingListener;
+    private SellPriceGuiPacketHook sellPriceGuiPacketHook;
+
+    // --- PhoenixShop ChestShop-Modul ---
+    private PhoenixShopPrefixProvider phoenixShopPrefixProvider;
+    private ChestShopStorageConfig chestShopConfig;
+    private ChestShopPageService chestShopPageService;
+    private ChestShopStorageManager chestShopStorageManager;
+    private ChestShopBufferSynchronizer chestShopSynchronizer;
+    private ChestShopPageGuiManager chestShopGuiManager;
+
+    private PhoenixShopChestShopListener phoenixShopChestShopListener;
+    private ChestShopInventoryListener chestShopInventoryListener;
+
+    @Override
+    public void onEnable() {
+        saveDefaultConfig();
+
+        // 1. SmartSpawner-Modul initialisieren
+        this.stackLimitConfig = new StackLimitConfig(this);
+        this.stackLimitService = new StackLimitService(this.stackLimitConfig);
+        this.sellMultiplierConfig = new SellMultiplierConfig(this);
+        this.sellMultiplierService = new SellMultiplierService(this.sellMultiplierConfig);
+
+        PluginManager pm = Bukkit.getPluginManager();
+        if (pm.isPluginEnabled("SmartSpawner") || isSmartSpawnerPresent()) {
+            this.stackLimitListener = new SpawnerStackLimitListener(this.stackLimitConfig, this.stackLimitService);
+            pm.registerEvents(this.stackLimitListener, this);
+
+            this.sellMultiplierListener = new SpawnerSellMultiplierListener(this.sellMultiplierConfig, this.sellMultiplierService);
+            pm.registerEvents(this.sellMultiplierListener, this);
+
+            getLogger().info("SmartSpawner Stack-Limit-Modul aktiviert (Standard-Limit: "
+                    + stackLimitConfig.getDefaultLimit() + ").");
+            getLogger().info("SmartSpawner Sell-Multiplier-Modul aktiviert (Basis: x"
+                    + SellMultiplierConfig.formatCleanNumber(sellMultiplierConfig.getBaseMultiplier())
+                    + ", Standard: x"
+                    + SellMultiplierConfig.formatCleanNumber(sellMultiplierConfig.getDefaultMultiplier()) + ").");
+
+            if (pm.isPluginEnabled("ProtocolLib")) {
+                this.sellPriceGuiTrackingListener = new SellPriceGuiTrackingListener(
+                        this.sellMultiplierConfig,
+                        this.sellMultiplierService
+                );
+                pm.registerEvents(this.sellPriceGuiTrackingListener, this);
+                this.sellPriceGuiPacketHook = new SellPriceGuiPacketHook(
+                        this,
+                        this.sellMultiplierConfig,
+                        this.sellMultiplierService,
+                        this.sellPriceGuiTrackingListener
+                );
+                getLogger().info("ProtocolLib Live-GUI-Verkaufswert-Anzeige aktiviert (Waehrung: "
+                        + sellMultiplierConfig.getCurrencySymbol() + ").");
+            } else {
+                getLogger().warning("ProtocolLib wurde nicht gefunden! Die Live-GUI-Verkaufswert-Anzeige ist inaktiv (der Sell-Multiplier beim Verkaufen funktioniert trotzdem).");
+            }
+        } else {
+            getLogger().warning("SmartSpawner wurde nicht gefunden! Die Spawner-Module sind inaktiv.");
+        }
+
+        // 2. PhoenixShop Multi-Page ChestShop-Modul initialisieren
+        this.phoenixShopPrefixProvider = new PhoenixShopPrefixProvider(this);
+        this.chestShopConfig = new ChestShopStorageConfig(this, this.phoenixShopPrefixProvider);
+        this.chestShopPageService = new ChestShopPageService(this.chestShopConfig);
+        this.chestShopStorageManager = new ChestShopStorageManager(this);
+        this.chestShopSynchronizer = new ChestShopBufferSynchronizer(this.chestShopConfig, this.chestShopPageService);
+        this.chestShopGuiManager = new ChestShopPageGuiManager(
+                this,
+                this.chestShopConfig,
+                this.chestShopPageService,
+                this.chestShopStorageManager,
+                this.chestShopSynchronizer
+        );
+
+        if (pm.isPluginEnabled("PhoenixShop") || isPhoenixShopPresent()) {
+            this.chestShopStorageManager.load();
+
+            this.phoenixShopChestShopListener = new PhoenixShopChestShopListener(
+                    this,
+                    this.chestShopConfig,
+                    this.chestShopPageService,
+                    this.chestShopStorageManager,
+                    this.chestShopSynchronizer,
+                    this.chestShopGuiManager
+            );
+            pm.registerEvents(this.phoenixShopChestShopListener, this);
+
+            this.chestShopInventoryListener = new ChestShopInventoryListener(
+                    this,
+                    this.chestShopConfig,
+                    this.chestShopStorageManager,
+                    this.chestShopSynchronizer,
+                    this.chestShopGuiManager
+            );
+            pm.registerEvents(this.chestShopInventoryListener, this);
+
+            getLogger().info("PhoenixShop Multi-Page ChestShop-Modul aktiviert (Standard-Seiten: "
+                    + chestShopConfig.getDefaultPages() + ", Max-Seiten: " + chestShopConfig.getMaxPages() + ").");
+        } else {
+            getLogger().warning("PhoenixShop wurde nicht gefunden! Das Multi-Page ChestShop-Modul ist inaktiv.");
+        }
+
+        // 3. Zentraler Modul-Befehl (/pluginaddoncore)
+        PluginCommand cmd = getCommand("pluginaddoncore");
+        if (cmd != null) {
+            PluginAddonCoreCommand executor = new PluginAddonCoreCommand(
+                    this,
+                    this.stackLimitConfig,
+                    this.sellMultiplierConfig,
+                    this.sellMultiplierService,
+                    this.chestShopConfig,
+                    this.chestShopPageService,
+                    this.chestShopStorageManager
+            );
+            cmd.setExecutor(executor);
+            cmd.setTabCompleter(executor);
+        }
+    }
+
+    @Override
+    public void onDisable() {
+        // PhoenixShop ChestShop-Modul zuerst sauber abschliessen und speichern
+        if (this.chestShopGuiManager != null) {
+            this.chestShopGuiManager.closeAllSessions();
+        }
+        if (this.chestShopStorageManager != null) {
+            this.chestShopStorageManager.saveIfDirty();
+        }
+        if (this.chestShopInventoryListener != null) {
+            HandlerList.unregisterAll(this.chestShopInventoryListener);
+            this.chestShopInventoryListener = null;
+        }
+        if (this.phoenixShopChestShopListener != null) {
+            HandlerList.unregisterAll(this.phoenixShopChestShopListener);
+            this.phoenixShopChestShopListener = null;
+        }
+
+        // SmartSpawner-Modul sauber deregistrieren
+        if (this.sellPriceGuiPacketHook != null) {
+            this.sellPriceGuiPacketHook.unregister();
+            this.sellPriceGuiPacketHook = null;
+        }
+        if (this.sellPriceGuiTrackingListener != null) {
+            HandlerList.unregisterAll(this.sellPriceGuiTrackingListener);
+            this.sellPriceGuiTrackingListener.clearAll();
+            this.sellPriceGuiTrackingListener = null;
+        }
+        if (this.sellMultiplierListener != null) {
+            HandlerList.unregisterAll(this.sellMultiplierListener);
+            this.sellMultiplierListener = null;
+        }
+        if (this.stackLimitListener != null) {
+            HandlerList.unregisterAll(this.stackLimitListener);
+            this.stackLimitListener.clearCooldowns();
+            this.stackLimitListener = null;
+        }
+    }
+
+    public void reloadSpawnerModule() {
+        saveDefaultConfig();
+        reloadConfig();
+        if (this.stackLimitConfig != null) {
+            this.stackLimitConfig.load();
+        }
+        if (this.sellMultiplierConfig != null) {
+            this.sellMultiplierConfig.load();
+        }
+        if (this.stackLimitListener != null) {
+            this.stackLimitListener.clearCooldowns();
+        }
+        if (this.sellPriceGuiTrackingListener != null) {
+            this.sellPriceGuiTrackingListener.refreshActiveSessionsOnReload();
+        }
+    }
+
+    public void reloadChestShopModule() {
+        saveDefaultConfig();
+        reloadConfig();
+        if (this.phoenixShopPrefixProvider != null) {
+            this.phoenixShopPrefixProvider.invalidate();
+        }
+        if (this.chestShopConfig != null) {
+            this.chestShopConfig.load();
+        }
+    }
+
+    public void reloadAllModules() {
+        reloadSpawnerModule();
+        reloadChestShopModule();
+    }
+
+    private boolean isSmartSpawnerPresent() {
+        try {
+            Class.forName("github.nighter.smartspawner.api.events.SpawnerStackEvent");
+            return true;
+        } catch (ClassNotFoundException e) {
+            return false;
+        }
+    }
+
+    private boolean isPhoenixShopPresent() {
+        try {
+            Class.forName("com.phoenixplugins.phoenixshop.api.events.PlayerShopTradeEvent");
+            return true;
+        } catch (ClassNotFoundException e) {
+            return false;
+        }
+    }
+
+    public StackLimitConfig getStackLimitConfig() {
+        return stackLimitConfig;
+    }
+
+    public StackLimitService getStackLimitService() {
+        return stackLimitService;
+    }
+
+    public SellMultiplierConfig getSellMultiplierConfig() {
+        return sellMultiplierConfig;
+    }
+
+    public SellMultiplierService getSellMultiplierService() {
+        return sellMultiplierService;
+    }
+
+    public ChestShopStorageConfig getChestShopConfig() {
+        return chestShopConfig;
+    }
+
+    public ChestShopPageService getChestShopPageService() {
+        return chestShopPageService;
+    }
+
+    public ChestShopStorageManager getChestShopStorageManager() {
+        return chestShopStorageManager;
+    }
+}

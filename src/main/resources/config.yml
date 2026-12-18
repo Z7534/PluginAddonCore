@@ -1,0 +1,92 @@
+# ==============================================================================
+# PluginAddonCore - SmartSpawner Stack-Limit & Sell-Multiplier Modul
+# ==============================================================================
+
+spawner-stack-limit:
+  enabled: true
+  default-limit: 20
+  cooldown-ms: 500
+  permission-prefixes:
+    - "pluginaddoncore.spawner.stacklimit."
+    - "stacklimit."
+  bypass-permissions:
+    - "pluginaddoncore.spawner.stacklimit.bypass"
+    - "stacklimit.bypass"
+  messages:
+    limit-reached: "<#55C4FF><bold>ꜱᴛᴏɴᴇꜱᴘᴀᴡɴᴇʀ</bold> <dark_gray>» <gray>Du hast dein maximales Spawner-Stapellimit von <#55C4FF><limit></#55C4FF> erreicht."
+    partial-blocked: "<#55C4FF><bold>ꜱᴛᴏɴᴇꜱᴘᴀᴡɴᴇʀ</bold> <dark_gray>» <gray>Du kannst maximal <#55C4FF><limit></#55C4FF> Spawner stapeln (noch <#55C4FF><remaining></#55C4FF> frei)."
+    reload-success: "<#55C4FF><bold>ꜱᴛᴏɴᴇꜱᴘᴀᴡɴᴇʀ</bold> <dark_gray>» <green>Die Konfiguration wurde erfolgreich neu geladen."
+    no-permission: "<#55C4FF><bold>ꜱᴛᴏɴᴇꜱᴘᴀᴡɴᴇʀ</bold> <dark_gray>» <red>Dazu hast du keine Berechtigung."
+
+# ==============================================================================
+# Spawner Sell-Multiplier (z. B. pluginaddoncore.spawner.multi.2 oder pluginaddoncore.spawner.multi.0.5)
+# Multipliziert den Verkaufswert (SmartSpawner-Preis * base-multiplier * Spieler-Permission).
+# ==============================================================================
+spawner-sell-multiplier:
+  enabled: true
+  base-multiplier: 1.0
+  default-multiplier: 1.0
+  round-decimals: 2
+  permission-prefixes:
+    - "pluginaddoncore.spawner.multi."
+  notify-player: false
+  messages:
+    multiplier-applied: "<#55C4FF><bold>ꜱᴛᴏɴᴇꜱᴘᴀᴡɴᴇʀ</bold> <dark_gray>» <gray>Verkaufs-Multiplikator <#55C4FF>x<multiplier></#55C4FF> angewendet (<gray><original> 🪨 <dark_gray>→ <green><final> 🪨<gray>)."
+  # Live-Anzeige des Verkaufswerts im SmartSpawner-GUI (via ProtocolLib)
+  # Aktualisiert sich automatisch mit jedem Spawn/Entnehmen im Spawner.
+  # Platzhalter: <original>, <multiplied>, <multiplier>, <currency>
+  gui-price-display:
+    enabled: true
+    currency-symbol: "🪨"
+    replace-currency-without-multiplier: true
+    boosted-format: "<gray><strikethrough><original> <currency></strikethrough></gray> <green><multiplied> <currency>"
+    reduced-format: "<gray><strikethrough><original> <currency></strikethrough></gray> <red><multiplied> <currency>"
+    normal-format: "<green><original> <currency>"
+
+# ==============================================================================
+# PhoenixShop Multi-Page ChestShop Modul (Soft-Dependency: PhoenixShop)
+# Permissions: z. B. pluginaddoncore.chestshop.pages.3, pluginaddoncore.chestshop.pages.10
+# ==============================================================================
+phoenixshop-chestshop-pages:
+  enabled: true
+  # Standard-Seitenzahl ohne spezielle Seiten-Permission (1 = normales Kistenverhalten)
+  default-pages: 1
+  # Konfigurierbares globales Maximum an Seiten pro ChestShop (gilt auch fuer Bypass)
+  max-pages: 1000
+  # Falls true, wird das Multi-Page-GUI auch bei nur 1 erlaubten Seite geoeffnet
+  open-gui-for-single-page: false
+  # Anteil der physischen Kiste, der bei BOTH-Shops mit Ware vorgehalten wird (Rest bleibt fuer Verkaeufe frei)
+  both-mode-stock-ratio: 0.5
+  # Freizuhaltender Anteil in der physischen Kiste bei Shops, die mit Items bezahlt werden
+  item-payment-free-ratio: 0.2
+  permission-prefixes:
+    - "pluginaddoncore.chestshop.pages."
+  bypass-permissions:
+    - "pluginaddoncore.chestshop.pages.bypass"
+  # Liest automatisch den aktiven plugin-prefix aus PhoenixShops Sprachdatei (auch bei Live-Aenderungen)
+  use-phoenixshop-prefix: true
+  # Fallback-Prefix, falls PhoenixShop oder dessen Sprachdatei nicht gefunden wird
+  fallback-prefix: "&#7852A9&lPhoenixShop &8» &7"
+  gui:
+    title: "<dark_gray>ChestShop Lager <dark_gray>(<#B28DFF>Seite <page>/<max_pages><dark_gray>)"
+    previous-page-name: "<#B28DFF>◀ Vorherige Seite <dark_gray>(<gray><target_page><dark_gray>)"
+    next-page-name: "<#B28DFF>Nächste Seite ▶ <dark_gray>(<gray><target_page><dark_gray>)"
+    info-name: "<#B28DFF><bold>ChestShop Lager</bold>"
+    info-lore:
+      - "<gray>Seite: <#B28DFF><page> <dark_gray>/ <#B28DFF><max_pages>"
+      - "<gray>Erlaubte Seiten: <#B28DFF><allowed_pages>"
+      - "<gray>Gesamtbestand: <green><total_items> Items <dark_gray>(<gray><used_slots>/<total_slots> Slots<dark_gray>)"
+      - "<gray>Modus: <white><mode>"
+      - ""
+      - "<dark_gray>Items werden automatisch mit der"
+      - "<dark_gray>Shop-Kiste synchronisiert."
+    locked-page-line: "<red>⚠ Seite über Limit – nur Entnahme möglich!"
+    filler-material: "GRAY_STAINED_GLASS_PANE"
+    locked-filler-material: "RED_STAINED_GLASS_PANE"
+  messages:
+    shop-in-use: "<prefix><red>Dieses ChestShop-Lager wird gerade von <white><player> <red>bearbeitet."
+    shop-being-restocked: "<prefix><yellow>Dieser Shop wird gerade vom Besitzer nachgefüllt. Bitte versuche es gleich erneut."
+    page-locked-withdraw-only: "<prefix><red>Diese Seite liegt über deinem aktuellen Seiten-Limit (<white><limit><red>) – du kannst nur noch Items entnehmen."
+    extra-items-dropped: "<prefix><gray>Es wurden <#B28DFF><count> <gray>Item(s) aus den zusätzlichen Shop-Seiten gedroppt."
+    reload-success: "<prefix><green>Die ChestShop-Konfiguration wurde erfolgreich neu geladen."
+    no-permission: "<prefix><red>Dazu hast du keine Berechtigung."

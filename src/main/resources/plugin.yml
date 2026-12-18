@@ -1,0 +1,33 @@
+name: PluginAddonCore
+description: $description
+version: '${version}'
+
+main: de.Z7534.pluginAddonCore.PluginAddonCore
+api-version: '26.2'
+load: POSTWORLD
+softdepend: [ SmartSpawner, ProtocolLib, PhoenixShop ]
+
+authors: [ Z7534 ]
+
+commands:
+  pluginaddoncore:
+    description: Verwaltung der PluginAddonCore-Module (SmartSpawner & PhoenixShop)
+    aliases: [ pac, addoncore ]
+    usage: /<command> <reload|spawner|chestshop>
+
+permissions:
+  pluginaddoncore.spawner.admin:
+    description: Erlaubt die Verwaltung und das Neuladen des Spawner-Moduls
+    default: op
+  pluginaddoncore.spawner.stacklimit.bypass:
+    description: Umgeht das individuelle Spawner-Stapellimit
+    default: op
+  stacklimit.bypass:
+    description: Alias zum Umgehen des individuellen Spawner-Stapellimits
+    default: op
+  pluginaddoncore.chestshop.admin:
+    description: Erlaubt die Verwaltung und das Neuladen des PhoenixShop ChestShop-Moduls
+    default: op
+  pluginaddoncore.chestshop.pages.bypass:
+    description: Erlaubt das konfigurierte Maximal-Limit an ChestShop-Lagerseiten
+    default: op

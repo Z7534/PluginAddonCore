@@ -1,0 +1,71 @@
+# 🧩 PluginAddonCore – SmartSpawner & PhoenixShop Addon-Module
+
+Willkommen in der offiziellen Dokumentation für **PluginAddonCore** (Version 1.1.1).  
+PluginAddonCore erweitert **SmartSpawner** und **PhoenixShop** auf Paper 26.2 (Java 25) um konfigurierbare Spawner-Stapellimits, Sell-Multiplikatoren mit Live-GUI-Preisen sowie mehrseitige ChestShop-Lager.
+
+---
+
+## 📑 Inhaltsverzeichnis
+1. [Übersicht & Module](#-übersicht--module)
+2. [Befehle & Berechtigungen](#1-befehle--berechtigungen)
+3. [Abhängigkeiten & Konfiguration](#2-abhängigkeiten--konfiguration)
+4. [Kompilierung & Entwicklung](#3-kompilierung--entwicklung)
+5. [Changelog v1.1.1](#4-changelog-v111)
+
+---
+
+## 🧩 Übersicht & Module
+
+* **SmartSpawner-Modul (`spawner/*`):**
+  * **Individuelle Stack-Limits:** Per-Player & Permission-basierte Stapellimits für Spawner (`StackLimitService`, `SpawnerStackLimitListener`).
+  * **Sell-Multiplikatoren:** Konfigurierbare Basis- und Permission-Multiplikatoren beim Spawner-Verkauf (`SellMultiplierService`, `SpawnerSellMultiplierListener`) inklusive Live-Anzeige der multiplizierten Preise in der SmartSpawner-GUI per ProtocolLib (`SellPriceGuiPacketHook`, `SmartSpawnerPriceBridge`).
+* **PhoenixShop ChestShop-Modul (`chestshop/*`):**
+  * **Mehrseitiges ChestShop-Lager:** Erweitert PhoenixShop-ChestShops um zusätzliche virtuelle Lagerseiten (`ChestShopPageService`, `ChestShopPageGuiManager`, `ChestShopStorageManager`, `ChestShopBufferSynchronizer`) mit nahtloser Synchronisation zur physischen Kiste.
+
+---
+
+## 1. Befehle & Berechtigungen
+
+### 🔹 Befehle (`/pluginaddoncore`, Aliase: `/pac`, `/addoncore`)
+| Befehl | Beschreibung | Berechtigung |
+| :--- | :--- | :--- |
+| `/pac reload` | Lädt alle berechtigten Module neu | `spawner.admin` / `chestshop.admin` |
+| `/pac spawner reload` | Lädt das SmartSpawner-Modul neu | `pluginaddoncore.spawner.admin` |
+| `/pac spawner multi [Spieler]` | Zeigt den aktiven Sell-Multiplikator (Basis, Permission, Effektiv) | `pluginaddoncore.spawner.admin` |
+| `/pac chestshop reload` | Lädt das ChestShop-Modul & Prefix neu | `pluginaddoncore.chestshop.admin` |
+| `/pac chestshop pages [Spieler]` | Zeigt die erlaubten ChestShop-Lagerseiten eines Spielers | `pluginaddoncore.chestshop.admin` |
+| `/pac chestshop info` | Zeigt Lager-Details des anvisierten ChestShops | `pluginaddoncore.chestshop.admin` |
+
+### 🔹 Berechtigungen
+| Permission | Standard | Beschreibung |
+| :--- | :---: | :--- |
+| `pluginaddoncore.spawner.admin` | `op` | Verwaltung & Reload des Spawner-Moduls |
+| `pluginaddoncore.spawner.stacklimit.bypass` | `op` | Umgeht das individuelle Spawner-Stapellimit (Alias: `stacklimit.bypass`) |
+| `pluginaddoncore.chestshop.admin` | `op` | Verwaltung & Reload des PhoenixShop-ChestShop-Moduls |
+| `pluginaddoncore.chestshop.pages.bypass` | `op` | Gewährt das konfigurierte Maximal-Limit an ChestShop-Lagerseiten |
+
+---
+
+## 2. Abhängigkeiten & Konfiguration
+
+* **Optional (`softdepend`):** `SmartSpawner`, `ProtocolLib`, `PhoenixShop`
+* **Konfiguration:** `plugins/PluginAddonCore/`
+
+---
+
+## 3. Kompilierung & Entwicklung
+
+```powershell
+$env:JAVA_HOME = "C:\Program Files\Java\jdk-25.0.3"
+..\ZtoneSMP\gradlew.bat -p . build --no-daemon
+```
+Die fertige JAR liegt unter `build/libs/PluginAddonCore-1.1.1.jar`.
+
+---
+
+## 4. Changelog v1.1.1
+
+### 🧹 Command- & Code-Cleanup
+* **Versionierung:** Plugin auf Version `1.1.1` angehoben.
+* **Subcommands bereinigt (`PluginAddonCoreCommand.java`):** Redundante Subcommand-Aliase (`multiplier`, Top-Level-Shortcuts `multi`/`shop`/`pages`) entfernt, sodass alle Befehle sauber unter `/pac spawner ...` und `/pac chestshop ...` liegen.
+* **Deduplizierung:** Doppelte Online-Spieler-Auflösung in `handleMultiCheck` und `handleChestShopPagesCheck` in einen gemeinsamen Helfer `resolveTargetPlayer(...)` zusammengefasst.
