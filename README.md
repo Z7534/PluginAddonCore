@@ -57,7 +57,7 @@ PluginAddonCore erweitert **SmartSpawner** und **PhoenixShop** auf Paper 26.2 (J
 
 ```powershell
 $env:JAVA_HOME = "C:\Program Files\Java\jdk-25.0.3"
-..\ZtoneSMP\gradlew.bat -p . build --no-daemon
+.\gradlew.bat build --no-daemon
 ```
 Die fertige JAR liegt unter `build/libs/PluginAddonCore-1.1.1.jar`.
 
