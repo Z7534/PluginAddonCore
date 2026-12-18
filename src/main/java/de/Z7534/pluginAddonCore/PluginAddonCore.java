@@ -17,11 +17,14 @@ import de.Z7534.pluginAddonCore.spawner.listener.SpawnerSellMultiplierListener;
 import de.Z7534.pluginAddonCore.spawner.listener.SpawnerStackLimitListener;
 import de.Z7534.pluginAddonCore.spawner.service.SellMultiplierService;
 import de.Z7534.pluginAddonCore.spawner.service.StackLimitService;
+import de.Z7534.pluginAddonCore.util.ConfigUtil;
 import org.bukkit.Bukkit;
 import org.bukkit.command.PluginCommand;
 import org.bukkit.event.HandlerList;
 import org.bukkit.plugin.PluginManager;
 import org.bukkit.plugin.java.JavaPlugin;
+
+import java.io.File;
 
 /**
  * Hauptklasse von PluginAddonCore:
@@ -56,7 +59,8 @@ public final class PluginAddonCore extends JavaPlugin {
 
     @Override
     public void onEnable() {
-        saveDefaultConfig();
+        ConfigUtil.loadAndSync(this, new File(getDataFolder(), "config.yml"), "config.yml");
+        reloadConfig();
 
         // 1. SmartSpawner-Modul initialisieren
         this.stackLimitConfig = new StackLimitConfig(this);
@@ -157,6 +161,8 @@ public final class PluginAddonCore extends JavaPlugin {
             cmd.setExecutor(executor);
             cmd.setTabCompleter(executor);
         }
+
+        new de.Z7534.pluginAddonCore.util.GitHubUpdateChecker(this, "Z7534", "PluginAddonCore", "pluginaddoncore.admin").start();
     }
 
     @Override
@@ -199,7 +205,7 @@ public final class PluginAddonCore extends JavaPlugin {
     }
 
     public void reloadSpawnerModule() {
-        saveDefaultConfig();
+        ConfigUtil.loadAndSync(this, new File(getDataFolder(), "config.yml"), "config.yml");
         reloadConfig();
         if (this.stackLimitConfig != null) {
             this.stackLimitConfig.load();
@@ -216,7 +222,7 @@ public final class PluginAddonCore extends JavaPlugin {
     }
 
     public void reloadChestShopModule() {
-        saveDefaultConfig();
+        ConfigUtil.loadAndSync(this, new File(getDataFolder(), "config.yml"), "config.yml");
         reloadConfig();
         if (this.phoenixShopPrefixProvider != null) {
             this.phoenixShopPrefixProvider.invalidate();

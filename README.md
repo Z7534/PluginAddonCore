@@ -1,6 +1,6 @@
 # 🧩 PluginAddonCore – SmartSpawner & PhoenixShop Addon-Module
 
-Willkommen in der offiziellen Dokumentation für **PluginAddonCore** (Version 1.1.1).  
+Willkommen in der offiziellen Dokumentation für **PluginAddonCore** (Version 1.2.0).  
 PluginAddonCore erweitert **SmartSpawner** und **PhoenixShop** auf Paper 26.2 (Java 25) um konfigurierbare Spawner-Stapellimits, Sell-Multiplikatoren mit Live-GUI-Preisen sowie mehrseitige ChestShop-Lager.
 
 ---
@@ -69,3 +69,12 @@ Die fertige JAR liegt unter `build/libs/PluginAddonCore-1.1.1.jar`.
 * **Versionierung:** Plugin auf Version `1.1.1` angehoben.
 * **Subcommands bereinigt (`PluginAddonCoreCommand.java`):** Redundante Subcommand-Aliase (`multiplier`, Top-Level-Shortcuts `multi`/`shop`/`pages`) entfernt, sodass alle Befehle sauber unter `/pac spawner ...` und `/pac chestshop ...` liegen.
 * **Deduplizierung:** Doppelte Online-Spieler-Auflösung in `handleMultiCheck` und `handleChestShopPagesCheck` in einen gemeinsamen Helfer `resolveTargetPlayer(...)` zusammengefasst.
+
+---
+
+## Changelog v1.2.0
+
+### 🔄 Automatisches Config-Update & GitHub-Update-Checker
+* **Versionierung:** Plugin auf Version `1.2.0` (`+0.1.0` Minor) angehoben.
+* **Automatisches Config-Update (`ConfigUtil.loadAndSync`):** Fehlende Optionen in `config.yml` werden bei Start & Modul-Reload automatisch ergänzt, ohne bestehende Werte zu überschreiben.
+* **GitHub-Update-Checker:** Prüft beim Start asynchron auf neue Releases (`Z7534/PluginAddonCore`) und informiert Admins (`pluginaddoncore.admin`) beim Join.
