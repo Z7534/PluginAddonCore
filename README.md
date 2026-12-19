@@ -1,6 +1,6 @@
 # 🧩 PluginAddonCore – SmartSpawner & PhoenixShop Addon-Module
 
-Willkommen in der offiziellen Dokumentation für **PluginAddonCore** (Version 1.2.1).  
+Willkommen in der offiziellen Dokumentation für **PluginAddonCore** (Version 1.2.2).  
 PluginAddonCore erweitert **SmartSpawner** und **PhoenixShop** auf Paper 26.2 (Java 25) um konfigurierbare Spawner-Stapellimits, Sell-Multiplikatoren mit Live-GUI-Preisen sowie mehrseitige ChestShop-Lager.
 
 ---
@@ -87,3 +87,10 @@ Die fertige JAR liegt unter `build/libs/PluginAddonCore-1.1.1.jar`.
 * **Versionierung:** Plugin auf Version `1.2.1` (`+0.0.1` Patch) angehoben.
 * **ChestShop-GUI-Fix (`ChestShopPageGuiManager`):** Bereinigt `activeBySignKey` & `activeByViewer` sofort, falls `InventoryOpenEvent` durch ein anderes Plugin abgebrochen wird (kein gesperrter Shop / Session-Leak mehr).
 * **`HttpClient`-Cleanup:** `GitHubUpdateChecker` schließt `HttpClient` per `try-with-resources`.
+
+---
+
+## Changelog v1.2.2
+
+* **Versionierung:** Patch-Update auf $(System.Collections.Hashtable.T).
+* **Build-Fix: Die Version in der plugin.yml wurde nicht neu erzeugt, daher zeigte /pl eine alte Version. processResources registriert Version und Beschreibung nun als Task-Inputs.**

@@ -32,6 +32,8 @@ tasks {
 
     processResources {
         val props = mapOf("version" to version, "description" to project.description)
+        inputs.property("pluginVersion", version.toString())
+        inputs.property("pluginDescription", project.description ?: "")
         filesMatching("plugin.yml") {
             expand(props)
         }
