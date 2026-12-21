@@ -11,6 +11,10 @@ PluginAddonCore erweitert **SmartSpawner** und **PhoenixShop** auf Paper 26.2 (J
 3. [Abhängigkeiten & Konfiguration](#2-abhängigkeiten--konfiguration)
 4. [Kompilierung & Entwicklung](#3-kompilierung--entwicklung)
 5. [Changelog v1.1.1](#4-changelog-v111)
+6. [Changelog v1.2.0](#changelog-v120)
+7. [Changelog v1.2.1](#changelog-v121)
+8. [Changelog v1.2.2](#changelog-v122)
+9. [Changelog v1.2.3](#changelog-v123)
 
 ---
 
@@ -92,8 +96,8 @@ Die fertige JAR liegt unter `build/libs/PluginAddonCore-1.1.1.jar`.
 
 ## Changelog v1.2.2
 
-* **Versionierung:** Patch-Update auf $(System.Collections.Hashtable.T).
-* **Build-Fix: Die Version in der plugin.yml wurde nicht neu erzeugt, daher zeigte /pl eine alte Version. processResources registriert Version und Beschreibung nun als Task-Inputs.**
+* **Versionierung:** Patch-Update auf `1.2.2`.
+* **Build-Fix:** Die Version in der `plugin.yml` wurde nicht neu erzeugt, daher zeigte `/pl` eine alte Version. `processResources` registriert Version und Beschreibung nun als Task-Inputs.
 
 ---
 
