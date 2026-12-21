@@ -10,6 +10,7 @@ import de.Z7534.pluginAddonCore.chestshop.gui.ChestShopPageGuiManager;
 import de.Z7534.pluginAddonCore.chestshop.service.ChestShopPageService;
 import de.Z7534.pluginAddonCore.chestshop.storage.ChestShopBufferSynchronizer;
 import de.Z7534.pluginAddonCore.chestshop.storage.ChestShopRecord;
+import de.Z7534.pluginAddonCore.chestshop.storage.ChestShopSignUpdater;
 import de.Z7534.pluginAddonCore.chestshop.storage.ChestShopStorageManager;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
@@ -139,8 +140,11 @@ public final class PhoenixShopChestShopListener implements Listener {
                 return;
             }
             Inventory physicalInv = storageManager.resolvePhysicalInventory(record);
-            if (physicalInv != null && synchronizer.rebalance(record, physicalInv)) {
-                storageManager.markDirty();
+            if (physicalInv != null) {
+                if (synchronizer.rebalance(record, physicalInv)) {
+                    storageManager.markDirty();
+                }
+                ChestShopSignUpdater.updateSign(record, physicalInv);
             }
             storageManager.saveIfDirty();
         });

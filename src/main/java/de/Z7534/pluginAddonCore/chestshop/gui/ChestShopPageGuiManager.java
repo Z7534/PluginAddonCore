@@ -5,6 +5,7 @@ import de.Z7534.pluginAddonCore.chestshop.config.ChestShopStorageConfig;
 import de.Z7534.pluginAddonCore.chestshop.service.ChestShopPageService;
 import de.Z7534.pluginAddonCore.chestshop.storage.ChestShopBufferSynchronizer;
 import de.Z7534.pluginAddonCore.chestshop.storage.ChestShopRecord;
+import de.Z7534.pluginAddonCore.chestshop.storage.ChestShopSignUpdater;
 import de.Z7534.pluginAddonCore.chestshop.storage.ChestShopStorageManager;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
@@ -195,6 +196,7 @@ public final class ChestShopPageGuiManager {
         // Info-Item in der Navigationsleiste live aktualisieren
         if (physicalInv != null) {
             guiInv.setItem(SLOT_INFO, createInfoItem(session, physicalInv));
+            ChestShopSignUpdater.updateSign(session.record, physicalInv);
         }
     }
 
@@ -239,6 +241,7 @@ public final class ChestShopPageGuiManager {
 
         if (physicalInv != null) {
             synchronizer.rebalance(session.record, physicalInv);
+            ChestShopSignUpdater.updateSign(session.record, physicalInv);
         }
         storageManager.saveNow();
 
