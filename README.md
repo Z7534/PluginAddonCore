@@ -1,6 +1,6 @@
 # 🧩 PluginAddonCore – SmartSpawner & PhoenixShop Addon-Module
 
-Willkommen in der offiziellen Dokumentation für **PluginAddonCore** (Version 1.2.3).  
+Willkommen in der offiziellen Dokumentation für **PluginAddonCore** (Version 1.3.0).  
 PluginAddonCore erweitert **SmartSpawner** und **PhoenixShop** auf Paper 26.2 (Java 25) um konfigurierbare Spawner-Stapellimits, Sell-Multiplikatoren mit Live-GUI-Preisen sowie mehrseitige ChestShop-Lager.
 
 ---
@@ -15,6 +15,7 @@ PluginAddonCore erweitert **SmartSpawner** und **PhoenixShop** auf Paper 26.2 (J
 7. [Changelog v1.2.1](#changelog-v121)
 8. [Changelog v1.2.2](#changelog-v122)
 9. [Changelog v1.2.3](#changelog-v123)
+10. [Changelog v1.3.0](#changelog-v130)
 
 ---
 
@@ -105,3 +106,13 @@ Die fertige JAR liegt unter `build/libs/PluginAddonCore-1.1.1.jar`.
 
 ### ChestShop-Schild Live-Bestandsupdate (v1.2.3)
 - Neuer ChestShopSignUpdater: Aktualisiert die angezeigte verfügbare Item-Anzahl (physische Kiste + alle Zusatzseiten) auf dem PhoenixShop-Schild sofort beim Einlegen/Entnehmen im Multi-Page-GUI sowie nach Trades/Rebalance.
+
+---
+
+## Changelog v1.3.0
+
+### 🔔 Live GitHub-Release-Update-Benachrichtigung im Chat
+* **Versionierung:** Plugin auf Version `1.3.0` (`+0.1.0` Minor) angehoben.
+* **Live-Update-Checker (`GitHubUpdateChecker`):**
+  * Prüft im laufenden Betrieb alle 5 Minuten asynchron mit HTTP-`ETag`/`If-None-Match` (`304 Not Modified`) auf neue GitHub Releases.
+  * Informiert alle aktuell online befindlichen Admins (OP oder `pluginaddoncore.admin`) sofort im Chat per klickbarer SmallCaps-Nachricht mit einheitlichem `»`-Prefix & Hover-URL (1× pro neuer Version, Join-Hinweis bleibt zusätzlich aktiv).
