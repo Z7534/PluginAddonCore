@@ -52,6 +52,22 @@ public final class ChestShopStorageConfig {
     private String reloadSuccessRaw;
     private String noPermissionRaw;
 
+    private boolean offlineReportEnabled;
+    private long offlineReportJoinDelayTicks;
+    private String reportCurrencySymbol;
+    private boolean lowStockEnabled;
+    private int lowStockThreshold;
+    private long lowStockCooldownSeconds;
+
+    private String shopLowStockAlertRaw;
+    private String shopEmptyAlertRaw;
+    private String offlineReportHeaderRaw;
+    private String offlineReportSalesRaw;
+    private String offlineReportPurchasesRaw;
+    private String offlineReportItemTradesRaw;
+    private String offlineReportLowStockHeaderRaw;
+    private String offlineReportLowStockLineRaw;
+
     public ChestShopStorageConfig(PluginAddonCore plugin, PhoenixShopPrefixProvider prefixProvider) {
         this.plugin = plugin;
         this.prefixProvider = prefixProvider;
@@ -148,6 +164,47 @@ public final class ChestShopStorageConfig {
         this.noPermissionRaw = cfg.getString(
                 msg + "no-permission",
                 "<prefix><red>Dazu hast du keine Berechtigung."
+        );
+
+        String notif = base + "notifications.";
+        this.offlineReportEnabled = cfg.getBoolean(notif + "offline-report-enabled", true);
+        this.offlineReportJoinDelayTicks = Math.max(1L, cfg.getLong(notif + "join-delay-ticks", 40L));
+        this.reportCurrencySymbol = cfg.getString(notif + "currency-symbol", "$");
+        this.lowStockEnabled = cfg.getBoolean(notif + "low-stock-enabled", true);
+        this.lowStockThreshold = Math.max(0, cfg.getInt(notif + "low-stock-threshold", 64));
+        this.lowStockCooldownSeconds = Math.max(5L, cfg.getLong(notif + "low-stock-cooldown-seconds", 300L));
+
+        this.shopLowStockAlertRaw = cfg.getString(
+                msg + "shop-low-stock",
+                "<prefix><yellow>ᴅᴇɪɴ ꜱʜᴏᴘ (<white><item><yellow>) ʙᴇɪ <gray><coords> <yellow>ɪꜱᴛ ꜰᴀꜱᴛ ʟᴇᴇʀ (<#B28DFF><remaining> <yellow>üʙʀɪɢ)!"
+        );
+        this.shopEmptyAlertRaw = cfg.getString(
+                msg + "shop-empty",
+                "<prefix><red>ᴅᴇɪɴ ꜱʜᴏᴘ (<white><item><red>) ʙᴇɪ <gray><coords> <red>ɪꜱᴛ ᴊᴇᴛᴢᴛ ʟᴇᴇʀ!"
+        );
+        this.offlineReportHeaderRaw = cfg.getString(
+                msg + "offline-report-header",
+                "<prefix><gray>ᴡäʜʀᴇɴᴅ ᴅᴜ ᴏꜰꜰʟɪɴᴇ ᴡᴀʀꜱᴛ, ɢᴀʙ ᴇꜱ ᴀᴋᴛɪᴠɪᴛäᴛ ɪɴ ᴅᴇɪɴᴇɴ ꜱʜᴏᴘꜱ:"
+        );
+        this.offlineReportSalesRaw = cfg.getString(
+                msg + "offline-report-sales",
+                "<dark_gray> • <green>ᴠᴇʀᴋäᴜꜰᴇ: <white><count>× <dark_gray>(<gray><items> ɪᴛᴇᴍꜱ<dark_gray>) <gray>ꜰüʀ <green><revenue><currency>"
+        );
+        this.offlineReportPurchasesRaw = cfg.getString(
+                msg + "offline-report-purchases",
+                "<dark_gray> • <#B28DFF>ᴀɴᴋäᴜꜰᴇ: <white><count>× <dark_gray>(<gray><items> ɪᴛᴇᴍꜱ<dark_gray>) <gray>ꜰüʀ <yellow><spent><currency>"
+        );
+        this.offlineReportItemTradesRaw = cfg.getString(
+                msg + "offline-report-item-trades",
+                "<dark_gray> • <aqua>ɪᴛᴇᴍ-ᴛᴀᴜꜱᴄʜ: <white><count>× ʜᴀɴᴅᴇʟ"
+        );
+        this.offlineReportLowStockHeaderRaw = cfg.getString(
+                msg + "offline-report-low-stock-header",
+                "<dark_gray> • <yellow>ꜰᴀꜱᴛ ʟᴇᴇʀᴇ / ʟᴇᴇʀᴇ ꜱʜᴏᴘꜱ: <red><count>"
+        );
+        this.offlineReportLowStockLineRaw = cfg.getString(
+                msg + "offline-report-low-stock-line",
+                "<dark_gray>   ↳ <white><item> <dark_gray>(<red><remaining> üʙʀɪɢ<dark_gray>) <gray>ʙᴇɪ <white><coords>"
         );
     }
 
@@ -277,6 +334,94 @@ public final class ChestShopStorageConfig {
 
     public Component formatNoPermission() {
         return formatWithPrefix(noPermissionRaw);
+    }
+
+    public boolean isOfflineReportEnabled() {
+        return offlineReportEnabled;
+    }
+
+    public long getOfflineReportJoinDelayTicks() {
+        return offlineReportJoinDelayTicks;
+    }
+
+    public String getReportCurrencySymbol() {
+        return reportCurrencySymbol;
+    }
+
+    public boolean isLowStockEnabled() {
+        return lowStockEnabled;
+    }
+
+    public int getLowStockThreshold() {
+        return lowStockThreshold;
+    }
+
+    public long getLowStockCooldownSeconds() {
+        return lowStockCooldownSeconds;
+    }
+
+    public Component formatShopLowStockAlert(String itemName, int remaining, String coords) {
+        return formatWithPrefix(
+                shopLowStockAlertRaw,
+                Placeholder.unparsed("item", itemName),
+                Placeholder.unparsed("remaining", String.valueOf(remaining)),
+                Placeholder.unparsed("coords", coords)
+        );
+    }
+
+    public Component formatShopEmptyAlert(String itemName, String coords) {
+        return formatWithPrefix(
+                shopEmptyAlertRaw,
+                Placeholder.unparsed("item", itemName),
+                Placeholder.unparsed("coords", coords)
+        );
+    }
+
+    public Component formatOfflineReportHeader() {
+        return formatWithPrefix(offlineReportHeaderRaw);
+    }
+
+    public Component formatOfflineReportSales(int count, int items, String revenue, String currency) {
+        return MINI_MESSAGE.deserialize(
+                offlineReportSalesRaw,
+                Placeholder.unparsed("count", String.valueOf(count)),
+                Placeholder.unparsed("items", String.valueOf(items)),
+                Placeholder.unparsed("revenue", revenue),
+                Placeholder.unparsed("currency", currency)
+        );
+    }
+
+    public Component formatOfflineReportPurchases(int count, int items, String spent, String currency) {
+        return MINI_MESSAGE.deserialize(
+                offlineReportPurchasesRaw,
+                Placeholder.unparsed("count", String.valueOf(count)),
+                Placeholder.unparsed("items", String.valueOf(items)),
+                Placeholder.unparsed("spent", spent),
+                Placeholder.unparsed("currency", currency)
+        );
+    }
+
+    public Component formatOfflineReportItemTrades(int count) {
+        return MINI_MESSAGE.deserialize(
+                offlineReportItemTradesRaw,
+                Placeholder.unparsed("count", String.valueOf(count))
+        );
+    }
+
+    public Component formatOfflineReportLowStockHeader(int count) {
+        return MINI_MESSAGE.deserialize(
+                offlineReportLowStockHeaderRaw,
+                Placeholder.unparsed("count", String.valueOf(count))
+        );
+    }
+
+    public Component formatOfflineReportLowStockLine(String itemName, int remaining, String coords) {
+        return MINI_MESSAGE.deserialize(
+                offlineReportLowStockLineRaw,
+                Placeholder.unparsed("item", itemName),
+                Placeholder.unparsed("remaining", String.valueOf(remaining)),
+                Placeholder.unparsed("coords", coords)
+        );
     }
 
     public Component formatPrefixed(String miniMessageBody, TagResolver... resolvers) {

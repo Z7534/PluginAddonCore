@@ -1,6 +1,6 @@
 # 🧩 PluginAddonCore – SmartSpawner & PhoenixShop Addon-Module
 
-Willkommen in der offiziellen Dokumentation für **PluginAddonCore** (Version 1.3.0).  
+Willkommen in der offiziellen Dokumentation für **PluginAddonCore** (Version 1.4.0).  
 PluginAddonCore erweitert **SmartSpawner** und **PhoenixShop** auf Paper 26.2 (Java 25) um konfigurierbare Spawner-Stapellimits, Sell-Multiplikatoren mit Live-GUI-Preisen sowie mehrseitige ChestShop-Lager.
 
 ---
@@ -16,6 +16,7 @@ PluginAddonCore erweitert **SmartSpawner** und **PhoenixShop** auf Paper 26.2 (J
 8. [Changelog v1.2.2](#changelog-v122)
 9. [Changelog v1.2.3](#changelog-v123)
 10. [Changelog v1.3.0](#changelog-v130)
+11. [Changelog v1.4.0](#changelog-v140)
 
 ---
 
@@ -36,7 +37,9 @@ PluginAddonCore erweitert **SmartSpawner** und **PhoenixShop** auf Paper 26.2 (J
 | :--- | :--- | :--- |
 | `/pac reload` | Lädt alle berechtigten Module neu | `spawner.admin` / `chestshop.admin` |
 | `/pac spawner reload` | Lädt das SmartSpawner-Modul neu | `pluginaddoncore.spawner.admin` |
-| `/pac spawner multi [Spieler]` | Zeigt den aktiven Sell-Multiplikator (Basis, Permission, Effektiv) | `pluginaddoncore.spawner.admin` |
+| `/pac spawner multi [Spieler]` | Zeigt den aktiven Sell-Multiplikator (Basis, Permission, Global-Boost, Effektiv) | `pluginaddoncore.spawner.admin` |
+| `/pac spawner boost <Multi> <Dauer>` | Startet einen globalen SmartSpawner-Sell-Booster (live in GUIs) | `pluginaddoncore.spawner.admin` |
+| `/pac spawner boost <status\|stop>` | Zeigt Status oder stoppt den laufenden globalen Sell-Booster | `pluginaddoncore.spawner.admin` |
 | `/pac chestshop reload` | Lädt das ChestShop-Modul & Prefix neu | `pluginaddoncore.chestshop.admin` |
 | `/pac chestshop pages [Spieler]` | Zeigt die erlaubten ChestShop-Lagerseiten eines Spielers | `pluginaddoncore.chestshop.admin` |
 | `/pac chestshop info` | Zeigt Lager-Details des anvisierten ChestShops | `pluginaddoncore.chestshop.admin` |
@@ -116,3 +119,17 @@ Die fertige JAR liegt unter `build/libs/PluginAddonCore-1.1.1.jar`.
 * **Live-Update-Checker (`GitHubUpdateChecker`):**
   * Prüft im laufenden Betrieb alle 5 Minuten asynchron mit HTTP-`ETag`/`If-None-Match` (`304 Not Modified`) auf neue GitHub Releases.
   * Informiert alle aktuell online befindlichen Admins (OP oder `pluginaddoncore.admin`) sofort im Chat per klickbarer SmallCaps-Nachricht mit einheitlichem `»`-Prefix & Hover-URL (1× pro neuer Version, Join-Hinweis bleibt zusätzlich aktiv).
+
+---
+
+## Changelog v1.4.0
+
+### 🚀 Globaler SmartSpawner-Sell-Booster & ChestShop-Benachrichtigungen
+* **Versionierung:** Plugin auf Version `1.4.0` (`+0.1.0` Minor) angehoben.
+* **Globaler SmartSpawner-Sell-Booster (`GlobalSellBoostManager`):**
+  * Neuer Befehl `/pac spawner boost <Multi> <Dauer>` (z. B. `1.5 2h`, `2 30m`) sowie `/pac spawner boost <status|stop>`.
+  * Multipliziert temporär alle Spawner-Verkäufe global und aktualisiert geöffnete ProtocolLib-SmartSpawner-GUIs sofort live.
+  * Konfigurierbare Start-/End-Broadcasts in SmallCaps und Maximal-Multiplikator in `config.yml`.
+* **PhoenixShop ChestShop Offline-Verkaufsbericht & Leer-Warnung (`ChestShopNotificationManager`):**
+  * Erfasst Trades während der Offline-Zeit des Shop-Besitzers persistent (`chestshop-reports.yml`) und zeigt beim Join eine kompakte SmallCaps-Zusammenfassung (Verkäufe, Ankäufe, Umsatz/Ausgaben & knappe Shops).
+  * Warnt Shop-Besitzer live per SmallCaps-Nachricht (mit Cooldown & sofortigem Leer-Alert), sobald der Gesamtbestand (physisch + Zusatzseiten) unter den konfigurierbaren Schwellenwert (Standard: `64`) fällt.

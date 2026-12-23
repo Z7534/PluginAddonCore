@@ -29,6 +29,14 @@ public final class SellMultiplierConfig {
     private boolean notifyPlayer;
     private String multiplierAppliedRaw;
 
+    private boolean globalBoostEnabled;
+    private double globalBoostMaxMultiplier;
+    private boolean globalBoostBroadcastStart;
+    private boolean globalBoostBroadcastEnd;
+    private String boostStartedRaw;
+    private String boostEndedRaw;
+    private String boostStoppedRaw;
+
     private boolean guiPriceDisplayEnabled;
     private String currencySymbol;
     private boolean replaceCurrencyWithoutMultiplier;
@@ -65,7 +73,24 @@ public final class SellMultiplierConfig {
 
         this.multiplierAppliedRaw = cfg.getString(
                 "spawner-sell-multiplier.messages.multiplier-applied",
-                "<#55C4FF><bold>ꜱᴛᴏɴᴇꜱᴘᴀᴡɴᴇʀ</bold> <dark_gray>» <gray>Verkaufs-Multiplikator <#55C4FF>x<multiplier></#55C4FF> angewendet (<gray><original> 🪨 <dark_gray>→ <green><final> 🪨<gray>)."
+                "<#55C4FF><bold>ꜱᴛᴏɴᴇꜱᴘᴀᴡɴᴇʀ</bold> <dark_gray>» <gray>ᴠᴇʀᴋᴀᴜꜰꜱ-ᴍᴜʟᴛɪᴘʟɪᴋᴀᴛᴏʀ <#55C4FF>x<multiplier></#55C4FF> ᴀɴɢᴇᴡᴇɴᴅᴇᴛ (<gray><original> 🪨 <dark_gray>→ <green><final> 🪨<gray>)."
+        );
+
+        this.globalBoostEnabled = cfg.getBoolean("spawner-sell-multiplier.global-boost.enabled", true);
+        this.globalBoostMaxMultiplier = Math.max(1.0, sanitizeNonNegative(cfg.getDouble("spawner-sell-multiplier.global-boost.max-multiplier", 10.0), 10.0));
+        this.globalBoostBroadcastStart = cfg.getBoolean("spawner-sell-multiplier.global-boost.broadcast-start", true);
+        this.globalBoostBroadcastEnd = cfg.getBoolean("spawner-sell-multiplier.global-boost.broadcast-end", true);
+        this.boostStartedRaw = cfg.getString(
+                "spawner-sell-multiplier.messages.boost-started",
+                "<#55C4FF><bold>ꜱᴛᴏɴᴇꜱᴘᴀᴡɴᴇʀ</bold> <dark_gray>» <green>ᴇɪɴ ɢʟᴏʙᴀʟᴇʀ ꜱᴘᴀᴡɴᴇʀ-ꜱᴇʟʟ-ʙᴏᴏꜱᴛᴇʀ (<#55C4FF>x<multiplier></#55C4FF>) ɪꜱᴛ ꜰüʀ <white><duration> <green>ᴀᴋᴛɪᴠ!"
+        );
+        this.boostEndedRaw = cfg.getString(
+                "spawner-sell-multiplier.messages.boost-ended",
+                "<#55C4FF><bold>ꜱᴛᴏɴᴇꜱᴘᴀᴡɴᴇʀ</bold> <dark_gray>» <gray>ᴅᴇʀ ɢʟᴏʙᴀʟᴇ ꜱᴘᴀᴡɴᴇʀ-ꜱᴇʟʟ-ʙᴏᴏꜱᴛᴇʀ (<#55C4FF>x<multiplier></#55C4FF>) ɪꜱᴛ ᴀʙɢᴇʟᴀᴜꜰᴇɴ."
+        );
+        this.boostStoppedRaw = cfg.getString(
+                "spawner-sell-multiplier.messages.boost-stopped",
+                "<#55C4FF><bold>ꜱᴛᴏɴᴇꜱᴘᴀᴡɴᴇʀ</bold> <dark_gray>» <yellow>ᴅᴇʀ ɢʟᴏʙᴀʟᴇ ꜱᴘᴀᴡɴᴇʀ-ꜱᴇʟʟ-ʙᴏᴏꜱᴛᴇʀ (<#55C4FF>x<multiplier></#55C4FF>) ᴡᴜʀᴅᴇ ᴠᴏʀᴢᴇɪᴛɪɢ ʙᴇᴇɴᴅᴇᴛ."
         );
 
         this.guiPriceDisplayEnabled = cfg.getBoolean("spawner-sell-multiplier.gui-price-display.enabled", true);
@@ -110,6 +135,45 @@ public final class SellMultiplierConfig {
 
     public boolean isNotifyPlayer() {
         return notifyPlayer;
+    }
+
+    public boolean isGlobalBoostEnabled() {
+        return enabled && globalBoostEnabled;
+    }
+
+    public double getGlobalBoostMaxMultiplier() {
+        return globalBoostMaxMultiplier;
+    }
+
+    public boolean isGlobalBoostBroadcastStart() {
+        return globalBoostBroadcastStart;
+    }
+
+    public boolean isGlobalBoostBroadcastEnd() {
+        return globalBoostBroadcastEnd;
+    }
+
+    public Component formatBoostStarted(double multiplier, String duration, String starter) {
+        return MINI_MESSAGE.deserialize(
+                boostStartedRaw,
+                Placeholder.unparsed("multiplier", formatCleanNumber(multiplier)),
+                Placeholder.unparsed("duration", duration),
+                Placeholder.unparsed("starter", starter != null ? starter : "Server")
+        );
+    }
+
+    public Component formatBoostEnded(double multiplier) {
+        return MINI_MESSAGE.deserialize(
+                boostEndedRaw,
+                Placeholder.unparsed("multiplier", formatCleanNumber(multiplier))
+        );
+    }
+
+    public Component formatBoostStopped(double multiplier) {
+        return MINI_MESSAGE.deserialize(
+                boostStoppedRaw,
+                Placeholder.unparsed("multiplier", formatCleanNumber(multiplier))
+        );
     }
 
     public boolean isGuiPriceDisplayEnabled() {

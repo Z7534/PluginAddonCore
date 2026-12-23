@@ -7,6 +7,7 @@ import com.phoenixplugins.phoenixshop.api.events.PlayerShopTradeEvent;
 import de.Z7534.pluginAddonCore.PluginAddonCore;
 import de.Z7534.pluginAddonCore.chestshop.config.ChestShopStorageConfig;
 import de.Z7534.pluginAddonCore.chestshop.gui.ChestShopPageGuiManager;
+import de.Z7534.pluginAddonCore.chestshop.service.ChestShopNotificationManager;
 import de.Z7534.pluginAddonCore.chestshop.service.ChestShopPageService;
 import de.Z7534.pluginAddonCore.chestshop.storage.ChestShopBufferSynchronizer;
 import de.Z7534.pluginAddonCore.chestshop.storage.ChestShopRecord;
@@ -39,6 +40,7 @@ public final class PhoenixShopChestShopListener implements Listener {
     private final ChestShopStorageManager storageManager;
     private final ChestShopBufferSynchronizer synchronizer;
     private final ChestShopPageGuiManager guiManager;
+    private final ChestShopNotificationManager notificationManager;
 
     public PhoenixShopChestShopListener(
             PluginAddonCore plugin,
@@ -46,7 +48,8 @@ public final class PhoenixShopChestShopListener implements Listener {
             ChestShopPageService pageService,
             ChestShopStorageManager storageManager,
             ChestShopBufferSynchronizer synchronizer,
-            ChestShopPageGuiManager guiManager
+            ChestShopPageGuiManager guiManager,
+            ChestShopNotificationManager notificationManager
     ) {
         this.plugin = plugin;
         this.config = config;
@@ -54,6 +57,7 @@ public final class PhoenixShopChestShopListener implements Listener {
         this.storageManager = storageManager;
         this.synchronizer = synchronizer;
         this.guiManager = guiManager;
+        this.notificationManager = notificationManager;
     }
 
     @EventHandler(priority = EventPriority.MONITOR)
@@ -134,6 +138,12 @@ public final class PhoenixShopChestShopListener implements Listener {
             return;
         }
 
+        if (notificationManager != null) {
+            notificationManager.recordTrade(event);
+        }
+
+        final var tradeKind = event.getKind();
+
         // 1 Tick nach dem Trade synchronisieren, sobald PhoenixShop alle Items bewegt hat
         Bukkit.getScheduler().runTask(plugin, () -> {
             if (guiManager.isShopOpen(record.getSignKey())) {
@@ -145,6 +155,13 @@ public final class PhoenixShopChestShopListener implements Listener {
                     storageManager.markDirty();
                 }
                 ChestShopSignUpdater.updateSign(record, physicalInv);
+                if (notificationManager != null) {
+                    int totalStock = ChestShopSignUpdater.countTotalAvailableItems(record, physicalInv);
+                    notificationManager.checkLowStock(record, totalStock, tradeKind);
+                    notificationManager.saveIfDirty();
+                }
+            } else if (notificationManager != null) {
+                notificationManager.saveIfDirty();
             }
             storageManager.saveIfDirty();
         });
@@ -163,6 +180,9 @@ public final class PhoenixShopChestShopListener implements Listener {
         }
 
         guiManager.forceCloseShop(record.getSignKey());
+        if (notificationManager != null) {
+            notificationManager.clearShopState(record.getSignKey());
+        }
         int dropped = storageManager.dropExtraItems(record, null);
         storageManager.removeRecord(record);
         storageManager.saveIfDirty();

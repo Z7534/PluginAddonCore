@@ -30,8 +30,16 @@ spawner-sell-multiplier:
   permission-prefixes:
     - "pluginaddoncore.spawner.multi."
   notify-player: false
+  global-boost:
+    enabled: true
+    max-multiplier: 10.0
+    broadcast-start: true
+    broadcast-end: true
   messages:
-    multiplier-applied: "<#55C4FF><bold>ꜱᴛᴏɴᴇꜱᴘᴀᴡɴᴇʀ</bold> <dark_gray>» <gray>Verkaufs-Multiplikator <#55C4FF>x<multiplier></#55C4FF> angewendet (<gray><original> 🪨 <dark_gray>→ <green><final> 🪨<gray>)."
+    multiplier-applied: "<#55C4FF><bold>ꜱᴛᴏɴᴇꜱᴘᴀᴡɴᴇʀ</bold> <dark_gray>» <gray>ᴠᴇʀᴋᴀᴜꜰꜱ-ᴍᴜʟᴛɪᴘʟɪᴋᴀᴛᴏʀ <#55C4FF>x<multiplier></#55C4FF> ᴀɴɢᴇᴡᴇɴᴅᴇᴛ (<gray><original> 🪨 <dark_gray>→ <green><final> 🪨<gray>)."
+    boost-started: "<#55C4FF><bold>ꜱᴛᴏɴᴇꜱᴘᴀᴡɴᴇʀ</bold> <dark_gray>» <green>ᴇɪɴ ɢʟᴏʙᴀʟᴇʀ ꜱᴘᴀᴡɴᴇʀ-ꜱᴇʟʟ-ʙᴏᴏꜱᴛᴇʀ (<#55C4FF>x<multiplier></#55C4FF>) ɪꜱᴛ ꜰüʀ <white><duration> <green>ᴀᴋᴛɪᴠ!"
+    boost-ended: "<#55C4FF><bold>ꜱᴛᴏɴᴇꜱᴘᴀᴡɴᴇʀ</bold> <dark_gray>» <gray>ᴅᴇʀ ɢʟᴏʙᴀʟᴇ ꜱᴘᴀᴡɴᴇʀ-ꜱᴇʟʟ-ʙᴏᴏꜱᴛᴇʀ (<#55C4FF>x<multiplier></#55C4FF>) ɪꜱᴛ ᴀʙɢᴇʟᴀᴜꜰᴇɴ."
+    boost-stopped: "<#55C4FF><bold>ꜱᴛᴏɴᴇꜱᴘᴀᴡɴᴇʀ</bold> <dark_gray>» <yellow>ᴅᴇʀ ɢʟᴏʙᴀʟᴇ ꜱᴘᴀᴡɴᴇʀ-ꜱᴇʟʟ-ʙᴏᴏꜱᴛᴇʀ (<#55C4FF>x<multiplier></#55C4FF>) ᴡᴜʀᴅᴇ ᴠᴏʀᴢᴇɪᴛɪɢ ʙᴇᴇɴᴅᴇᴛ."
   # Live-Anzeige des Verkaufswerts im SmartSpawner-GUI (via ProtocolLib)
   # Aktualisiert sich automatisch mit jedem Spawn/Entnehmen im Spawner.
   # Platzhalter: <original>, <multiplied>, <multiplier>, <currency>
@@ -67,6 +75,13 @@ phoenixshop-chestshop-pages:
   use-phoenixshop-prefix: true
   # Fallback-Prefix, falls PhoenixShop oder dessen Sprachdatei nicht gefunden wird
   fallback-prefix: "&#7852A9&lPhoenixShop &8» &7"
+  notifications:
+    offline-report-enabled: true
+    join-delay-ticks: 40
+    currency-symbol: "$"
+    low-stock-enabled: true
+    low-stock-threshold: 64
+    low-stock-cooldown-seconds: 300
   gui:
     title: "<dark_gray>ChestShop Lager <dark_gray>(<#B28DFF>Seite <page>/<max_pages><dark_gray>)"
     previous-page-name: "<#B28DFF>◀ Vorherige Seite <dark_gray>(<gray><target_page><dark_gray>)"
@@ -90,3 +105,11 @@ phoenixshop-chestshop-pages:
     extra-items-dropped: "<prefix><gray>Es wurden <#B28DFF><count> <gray>Item(s) aus den zusätzlichen Shop-Seiten gedroppt."
     reload-success: "<prefix><green>Die ChestShop-Konfiguration wurde erfolgreich neu geladen."
     no-permission: "<prefix><red>Dazu hast du keine Berechtigung."
+    shop-low-stock: "<prefix><yellow>ᴅᴇɪɴ ꜱʜᴏᴘ (<white><item><yellow>) ʙᴇɪ <gray><coords> <yellow>ɪꜱᴛ ꜰᴀꜱᴛ ʟᴇᴇʀ (<#B28DFF><remaining> <yellow>üʙʀɪɢ)!"
+    shop-empty: "<prefix><red>ᴅᴇɪɴ ꜱʜᴏᴘ (<white><item><red>) ʙᴇɪ <gray><coords> <red>ɪꜱᴛ ᴊᴇᴛᴢᴛ ʟᴇᴇʀ!"
+    offline-report-header: "<prefix><gray>ᴡäʜʀᴇɴᴅ ᴅᴜ ᴏꜰꜰʟɪɴᴇ ᴡᴀʀꜱᴛ, ɢᴀʙ ᴇꜱ ᴀᴋᴛɪᴠɪᴛäᴛ ɪɴ ᴅᴇɪɴᴇɴ ꜱʜᴏᴘꜱ:"
+    offline-report-sales: "<dark_gray> • <green>ᴠᴇʀᴋäᴜꜰᴇ: <white><count>× <dark_gray>(<gray><items> ɪᴛᴇᴍꜱ<dark_gray>) <gray>ꜰüʀ <green><revenue><currency>"
+    offline-report-purchases: "<dark_gray> • <#B28DFF>ᴀɴᴋäᴜꜰᴇ: <white><count>× <dark_gray>(<gray><items> ɪᴛᴇᴍꜱ<dark_gray>) <gray>ꜰüʀ <yellow><spent><currency>"
+    offline-report-item-trades: "<dark_gray> • <aqua>ɪᴛᴇᴍ-ᴛᴀᴜꜱᴄʜ: <white><count>× ʜᴀɴᴅᴇʟ"
+    offline-report-low-stock-header: "<dark_gray> • <yellow>ꜰᴀꜱᴛ ʟᴇᴇʀᴇ / ʟᴇᴇʀᴇ ꜱʜᴏᴘꜱ: <red><count>"
+    offline-report-low-stock-line: "<dark_gray>   ↳ <white><item> <dark_gray>(<red><remaining> üʙʀɪɢ<dark_gray>) <gray>ʙᴇɪ <white><coords>"

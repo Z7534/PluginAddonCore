@@ -5,6 +5,7 @@ import de.Z7534.pluginAddonCore.chestshop.config.PhoenixShopPrefixProvider;
 import de.Z7534.pluginAddonCore.chestshop.gui.ChestShopPageGuiManager;
 import de.Z7534.pluginAddonCore.chestshop.listener.ChestShopInventoryListener;
 import de.Z7534.pluginAddonCore.chestshop.listener.PhoenixShopChestShopListener;
+import de.Z7534.pluginAddonCore.chestshop.service.ChestShopNotificationManager;
 import de.Z7534.pluginAddonCore.chestshop.service.ChestShopPageService;
 import de.Z7534.pluginAddonCore.chestshop.storage.ChestShopBufferSynchronizer;
 import de.Z7534.pluginAddonCore.chestshop.storage.ChestShopStorageManager;
@@ -15,6 +16,7 @@ import de.Z7534.pluginAddonCore.spawner.gui.SellPriceGuiPacketHook;
 import de.Z7534.pluginAddonCore.spawner.gui.SellPriceGuiTrackingListener;
 import de.Z7534.pluginAddonCore.spawner.listener.SpawnerSellMultiplierListener;
 import de.Z7534.pluginAddonCore.spawner.listener.SpawnerStackLimitListener;
+import de.Z7534.pluginAddonCore.spawner.service.GlobalSellBoostManager;
 import de.Z7534.pluginAddonCore.spawner.service.SellMultiplierService;
 import de.Z7534.pluginAddonCore.spawner.service.StackLimitService;
 import de.Z7534.pluginAddonCore.util.ConfigUtil;
@@ -40,6 +42,7 @@ public final class PluginAddonCore extends JavaPlugin {
     private StackLimitService stackLimitService;
     private SellMultiplierConfig sellMultiplierConfig;
     private SellMultiplierService sellMultiplierService;
+    private GlobalSellBoostManager globalSellBoostManager;
 
     private SpawnerStackLimitListener stackLimitListener;
     private SpawnerSellMultiplierListener sellMultiplierListener;
@@ -53,6 +56,7 @@ public final class PluginAddonCore extends JavaPlugin {
     private ChestShopStorageManager chestShopStorageManager;
     private ChestShopBufferSynchronizer chestShopSynchronizer;
     private ChestShopPageGuiManager chestShopGuiManager;
+    private ChestShopNotificationManager chestShopNotificationManager;
 
     private PhoenixShopChestShopListener phoenixShopChestShopListener;
     private ChestShopInventoryListener chestShopInventoryListener;
@@ -67,6 +71,8 @@ public final class PluginAddonCore extends JavaPlugin {
         this.stackLimitService = new StackLimitService(this.stackLimitConfig);
         this.sellMultiplierConfig = new SellMultiplierConfig(this);
         this.sellMultiplierService = new SellMultiplierService(this.sellMultiplierConfig);
+        this.globalSellBoostManager = new GlobalSellBoostManager(this, this.sellMultiplierConfig);
+        this.sellMultiplierService.setGlobalBoostManager(this.globalSellBoostManager);
 
         PluginManager pm = Bukkit.getPluginManager();
         if (pm.isPluginEnabled("SmartSpawner") || isSmartSpawnerPresent()) {
@@ -117,9 +123,12 @@ public final class PluginAddonCore extends JavaPlugin {
                 this.chestShopStorageManager,
                 this.chestShopSynchronizer
         );
+        this.chestShopNotificationManager = new ChestShopNotificationManager(this, this.chestShopConfig);
 
         if (pm.isPluginEnabled("PhoenixShop") || isPhoenixShopPresent()) {
             this.chestShopStorageManager.load();
+            this.chestShopNotificationManager.load();
+            pm.registerEvents(this.chestShopNotificationManager, this);
 
             this.phoenixShopChestShopListener = new PhoenixShopChestShopListener(
                     this,
@@ -127,7 +136,8 @@ public final class PluginAddonCore extends JavaPlugin {
                     this.chestShopPageService,
                     this.chestShopStorageManager,
                     this.chestShopSynchronizer,
-                    this.chestShopGuiManager
+                    this.chestShopGuiManager,
+                    this.chestShopNotificationManager
             );
             pm.registerEvents(this.phoenixShopChestShopListener, this);
 
@@ -154,6 +164,7 @@ public final class PluginAddonCore extends JavaPlugin {
                     this.stackLimitConfig,
                     this.sellMultiplierConfig,
                     this.sellMultiplierService,
+                    this.globalSellBoostManager,
                     this.chestShopConfig,
                     this.chestShopPageService,
                     this.chestShopStorageManager
@@ -173,6 +184,15 @@ public final class PluginAddonCore extends JavaPlugin {
         }
         if (this.chestShopStorageManager != null) {
             this.chestShopStorageManager.saveIfDirty();
+        }
+        if (this.chestShopNotificationManager != null) {
+            this.chestShopNotificationManager.saveIfDirty();
+            HandlerList.unregisterAll(this.chestShopNotificationManager);
+            this.chestShopNotificationManager = null;
+        }
+        if (this.globalSellBoostManager != null) {
+            this.globalSellBoostManager.shutdown();
+            this.globalSellBoostManager = null;
         }
         if (this.chestShopInventoryListener != null) {
             HandlerList.unregisterAll(this.chestShopInventoryListener);
@@ -269,6 +289,14 @@ public final class PluginAddonCore extends JavaPlugin {
 
     public SellMultiplierService getSellMultiplierService() {
         return sellMultiplierService;
+    }
+
+    public GlobalSellBoostManager getGlobalSellBoostManager() {
+        return globalSellBoostManager;
+    }
+
+    public SellPriceGuiTrackingListener getSellPriceGuiTrackingListener() {
+        return sellPriceGuiTrackingListener;
     }
 
     public ChestShopStorageConfig getChestShopConfig() {

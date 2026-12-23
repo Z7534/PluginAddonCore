@@ -7,6 +7,7 @@ import de.Z7534.pluginAddonCore.chestshop.storage.ChestShopRecord;
 import de.Z7534.pluginAddonCore.chestshop.storage.ChestShopStorageManager;
 import de.Z7534.pluginAddonCore.spawner.config.SellMultiplierConfig;
 import de.Z7534.pluginAddonCore.spawner.config.StackLimitConfig;
+import de.Z7534.pluginAddonCore.spawner.service.GlobalSellBoostManager;
 import de.Z7534.pluginAddonCore.spawner.service.SellMultiplierService;
 import net.kyori.adventure.text.minimessage.MiniMessage;
 import org.bukkit.Bukkit;
@@ -46,6 +47,7 @@ public final class PluginAddonCoreCommand implements CommandExecutor, TabComplet
     private final StackLimitConfig stackLimitConfig;
     private final SellMultiplierConfig sellMultiplierConfig;
     private final SellMultiplierService sellMultiplierService;
+    private final GlobalSellBoostManager globalSellBoostManager;
     private final ChestShopStorageConfig chestShopConfig;
     private final ChestShopPageService chestShopPageService;
     private final ChestShopStorageManager chestShopStorageManager;
@@ -55,6 +57,7 @@ public final class PluginAddonCoreCommand implements CommandExecutor, TabComplet
             StackLimitConfig stackLimitConfig,
             SellMultiplierConfig sellMultiplierConfig,
             SellMultiplierService sellMultiplierService,
+            GlobalSellBoostManager globalSellBoostManager,
             ChestShopStorageConfig chestShopConfig,
             ChestShopPageService chestShopPageService,
             ChestShopStorageManager chestShopStorageManager
@@ -63,6 +66,7 @@ public final class PluginAddonCoreCommand implements CommandExecutor, TabComplet
         this.stackLimitConfig = stackLimitConfig;
         this.sellMultiplierConfig = sellMultiplierConfig;
         this.sellMultiplierService = sellMultiplierService;
+        this.globalSellBoostManager = globalSellBoostManager;
         this.chestShopConfig = chestShopConfig;
         this.chestShopPageService = chestShopPageService;
         this.chestShopStorageManager = chestShopStorageManager;
@@ -126,6 +130,7 @@ public final class PluginAddonCoreCommand implements CommandExecutor, TabComplet
                 sender.sendMessage(stackLimitConfig.formatReloadSuccess());
             }
             case "multi" -> handleMultiCheck(sender, args);
+            case "boost" -> handleSpawnerBoost(sender, args);
             default -> sendSpawnerHelp(sender, label);
         }
     }
@@ -174,14 +179,82 @@ public final class PluginAddonCoreCommand implements CommandExecutor, TabComplet
 
         double base = sellMultiplierConfig.getBaseMultiplier();
         double perm = sellMultiplierService.resolvePermissionMultiplier(target);
+        double globalBoost = sellMultiplierService.getActiveGlobalBoostMultiplier();
         double effective = sellMultiplierService.resolveEffectiveMultiplier(target);
 
-        String status = sellMultiplierConfig.isEnabled() ? "<green>Aktiv" : "<red>Deaktiviert";
-        sendSpawner(sender, "<gray>Sell-Multiplikator fuer <#55C4FF>" + MM.escapeTags(target.getName())
+        String status = sellMultiplierConfig.isEnabled() ? "<green>ᴀᴋᴛɪᴠ" : "<red>ᴅᴇᴀᴋᴛɪᴠɪᴇʀᴛ";
+        String boostSuffix = globalSellBoostManager != null && globalSellBoostManager.isBoostActive()
+                ? ", <green>ʙᴏᴏꜱᴛ: x" + SellMultiplierConfig.formatCleanNumber(globalBoost)
+                + " (" + GlobalSellBoostManager.formatDuration(globalSellBoostManager.getRemainingMillis()) + ")"
+                : "";
+        sendSpawner(sender, "<gray>ꜱᴇʟʟ-ᴍᴜʟᴛɪᴘʟɪᴋᴀᴛᴏʀ ꜰüʀ <#55C4FF>" + MM.escapeTags(target.getName())
                 + " <dark_gray>(" + status + "<dark_gray>): <#55C4FF>x"
                 + SellMultiplierConfig.formatCleanNumber(effective)
-                + " <dark_gray>(<gray>Basis: x" + SellMultiplierConfig.formatCleanNumber(base)
-                + ", Permission: x" + SellMultiplierConfig.formatCleanNumber(perm) + "<dark_gray>)");
+                + " <dark_gray>(<gray>ʙᴀꜱɪꜱ: x" + SellMultiplierConfig.formatCleanNumber(base)
+                + ", ᴘᴇʀᴍɪꜱꜱɪᴏɴ: x" + SellMultiplierConfig.formatCleanNumber(perm) + boostSuffix + "<dark_gray>)");
+    }
+
+    private void handleSpawnerBoost(CommandSender sender, String[] args) {
+        if (globalSellBoostManager == null) {
+            sendSpawner(sender, "<red>ᴅᴀꜱ ʙᴏᴏꜱᴛᴇʀ-ꜱʏꜱᴛᴇᴍ ɪꜱᴛ ɴɪᴄʜᴛ ᴠᴇʀꜰüɢʙᴀʀ.");
+            return;
+        }
+        if (!sellMultiplierConfig.isGlobalBoostEnabled()) {
+            sendSpawner(sender, "<red>ᴅᴇʀ ɢʟᴏʙᴀʟᴇ ꜱᴘᴀᴡɴᴇʀ-ꜱᴇʟʟ-ʙᴏᴏꜱᴛᴇʀ ɪꜱᴛ ɪɴ ᴅᴇʀ ᴄᴏɴꜰɪɢ ᴅᴇᴀᴋᴛɪᴠɪᴇʀᴛ.");
+            return;
+        }
+        if (args.length < 3 || "status".equalsIgnoreCase(args[2])) {
+            if (globalSellBoostManager.isBoostActive()) {
+                String multi = SellMultiplierConfig.formatCleanNumber(globalSellBoostManager.getActiveMultiplier());
+                String remaining = GlobalSellBoostManager.formatDuration(globalSellBoostManager.getRemainingMillis());
+                String starter = globalSellBoostManager.getStartedBy() != null ? globalSellBoostManager.getStartedBy() : "Server";
+                sendSpawner(sender, "<green>ᴀᴋᴛɪᴠᴇʀ ɢʟᴏʙᴀʟᴇʀ ʙᴏᴏꜱᴛᴇʀ: <#55C4FF>x" + multi
+                        + " <dark_gray>| <gray>ʀᴇꜱᴛᴢᴇɪᴛ: <white>" + remaining
+                        + " <dark_gray>| <gray>ɢᴇꜱᴛᴀʀᴛᴇᴛ ᴠᴏɴ: <white>" + MM.escapeTags(starter));
+            } else {
+                sendSpawner(sender, "<gray>ᴀᴋᴛᴜᴇʟʟ ɪꜱᴛ ᴋᴇɪɴ ɢʟᴏʙᴀʟᴇʀ ꜱᴘᴀᴡɴᴇʀ-ꜱᴇʟʟ-ʙᴏᴏꜱᴛᴇʀ ᴀᴋᴛɪᴠ.");
+            }
+            return;
+        }
+        if ("stop".equalsIgnoreCase(args[2]) || "off".equalsIgnoreCase(args[2])) {
+            if (globalSellBoostManager.stopBoost(false)) {
+                sendSpawner(sender, "<yellow>ɢʟᴏʙᴀʟᴇʀ ꜱᴘᴀᴡɴᴇʀ-ꜱᴇʟʟ-ʙᴏᴏꜱᴛᴇʀ ᴡᴜʀᴅᴇ ɢᴇꜱᴛᴏᴘᴘᴛ.");
+            } else {
+                sendSpawner(sender, "<gray>ᴇꜱ ʟäᴜꜰᴛ ᴀᴋᴛᴜᴇʟʟ ᴋᴇɪɴ ɢʟᴏʙᴀʟᴇʀ ʙᴏᴏꜱᴛᴇʀ.");
+            }
+            return;
+        }
+        if (args.length < 4) {
+            sendSpawner(sender, "<red>ɴᴜᴛᴢᴜɴɢ: <gray>/pac spawner boost <multi> <dauer> <dark_gray>| <gray>status <dark_gray>| <gray>stop");
+            return;
+        }
+
+        double multiplier;
+        try {
+            multiplier = Double.parseDouble(args[2].replace(',', '.'));
+        } catch (NumberFormatException e) {
+            sendSpawner(sender, "<red>ᴜɴɢüʟᴛɪɢᴇʀ ᴍᴜʟᴛɪᴘʟɪᴋᴀᴛᴏʀ: <white>" + MM.escapeTags(args[2]));
+            return;
+        }
+
+        double maxMulti = sellMultiplierConfig.getGlobalBoostMaxMultiplier();
+        if (!Double.isFinite(multiplier) || multiplier <= 0.0 || multiplier == 1.0 || multiplier > maxMulti) {
+            sendSpawner(sender, "<red>ᴍᴜʟᴛɪᴘʟɪᴋᴀᴛᴏʀ ᴍᴜꜱꜱ ᴢᴡɪꜱᴄʜᴇɴ <white>0.1 <red>ᴜɴᴅ <white>"
+                    + SellMultiplierConfig.formatCleanNumber(maxMulti) + " <red>ʟɪᴇɢᴇɴ (ɴɪᴄʜᴛ 1.0).");
+            return;
+        }
+
+        long durationMs = GlobalSellBoostManager.parseDurationMillis(args[3]);
+        if (durationMs <= 0L) {
+            sendSpawner(sender, "<red>ᴜɴɢüʟᴛɪɢᴇ ᴅᴀᴜᴇʀ: <white>" + MM.escapeTags(args[3]) + " <gray>(ᴢ. ʙ. 30m, 2h, 1h30m, 1d)");
+            return;
+        }
+
+        globalSellBoostManager.startBoost(multiplier, durationMs, sender.getName());
+        if (!sellMultiplierConfig.isGlobalBoostBroadcastStart()) {
+            sendSpawner(sender, "<green>ɢʟᴏʙᴀʟᴇʀ ʙᴏᴏꜱᴛᴇʀ <#55C4FF>x" + SellMultiplierConfig.formatCleanNumber(multiplier)
+                    + " <green>ꜰüʀ <white>" + GlobalSellBoostManager.formatDuration(durationMs) + " <green>ɢᴇꜱᴛᴀʀᴛᴇᴛ.");
+        }
     }
 
     private void handleChestShopPagesCheck(CommandSender sender, String[] args) {
@@ -245,9 +318,11 @@ public final class PluginAddonCoreCommand implements CommandExecutor, TabComplet
     }
 
     private void sendSpawnerHelp(CommandSender sender, String cmd) {
-        sendSpawner(sender, "<gray>Spawner-Modul Befehle:");
-        sender.sendMessage(MM.deserialize("<dark_gray> • <#55C4FF>/" + cmd + " spawner reload <dark_gray>- <gray>Laedt das Spawner-Modul neu"));
-        sender.sendMessage(MM.deserialize("<dark_gray> • <#55C4FF>/" + cmd + " spawner multi [Spieler] <dark_gray>- <gray>Zeigt den aktiven Sell-Multiplikator"));
+        sendSpawner(sender, "<gray>ꜱᴘᴀᴡɴᴇʀ-ᴍᴏᴅᴜʟ ʙᴇꜰᴇʜʟᴇ:");
+        sender.sendMessage(MM.deserialize("<dark_gray> • <#55C4FF>/" + cmd + " spawner reload <dark_gray>- <gray>ʟäᴅᴛ ᴅᴀꜱ ꜱᴘᴀᴡɴᴇʀ-ᴍᴏᴅᴜʟ ɴᴇᴜ"));
+        sender.sendMessage(MM.deserialize("<dark_gray> • <#55C4FF>/" + cmd + " spawner multi [spieler] <dark_gray>- <gray>ᴢᴇɪɢᴛ ᴅᴇɴ ᴀᴋᴛɪᴠᴇɴ ꜱᴇʟʟ-ᴍᴜʟᴛɪᴘʟɪᴋᴀᴛᴏʀ"));
+        sender.sendMessage(MM.deserialize("<dark_gray> • <#55C4FF>/" + cmd + " spawner boost <multi> <dauer> <dark_gray>- <gray>ꜱᴛᴀʀᴛᴇᴛ ɢʟᴏʙᴀʟᴇɴ ꜱᴇʟʟ-ʙᴏᴏꜱᴛᴇʀ"));
+        sender.sendMessage(MM.deserialize("<dark_gray> • <#55C4FF>/" + cmd + " spawner boost <status|stop> <dark_gray>- <gray>ꜱᴛᴀᴛᴜꜱ ᴏᴅᴇʀ ꜱᴛᴏᴘᴘ ᴅᴇꜱ ʙᴏᴏꜱᴛᴇʀꜱ"));
     }
 
     private void sendChestShopHelp(CommandSender sender, String cmd) {
@@ -293,7 +368,7 @@ public final class PluginAddonCoreCommand implements CommandExecutor, TabComplet
         String first = args[0].toLowerCase(Locale.ROOT);
         if (args.length == 2) {
             if ("spawner".equals(first) && hasSpawnerAdmin) {
-                return filterPrefix(List.of("reload", "multi"), args[1]);
+                return filterPrefix(List.of("reload", "multi", "boost"), args[1]);
             }
             if ("chestshop".equals(first) && hasChestShopAdmin) {
                 return filterPrefix(List.of("reload", "pages", "info"), args[1]);
@@ -303,11 +378,24 @@ public final class PluginAddonCoreCommand implements CommandExecutor, TabComplet
 
         if (args.length == 3) {
             String second = args[1].toLowerCase(Locale.ROOT);
-            if ("spawner".equals(first) && hasSpawnerAdmin && "multi".equals(second)) {
-                return filterOnlinePlayers(args[2]);
+            if ("spawner".equals(first) && hasSpawnerAdmin) {
+                if ("multi".equals(second)) {
+                    return filterOnlinePlayers(args[2]);
+                }
+                if ("boost".equals(second)) {
+                    return filterPrefix(List.of("status", "stop", "1.5", "2.0", "2.5", "3.0"), args[2]);
+                }
             }
             if ("chestshop".equals(first) && hasChestShopAdmin && "pages".equals(second)) {
                 return filterOnlinePlayers(args[2]);
+            }
+        }
+
+        if (args.length == 4) {
+            String second = args[1].toLowerCase(Locale.ROOT);
+            if ("spawner".equals(first) && hasSpawnerAdmin && "boost".equals(second)
+                    && !"status".equalsIgnoreCase(args[2]) && !"stop".equalsIgnoreCase(args[2])) {
+                return filterPrefix(List.of("15m", "30m", "1h", "2h", "6h", "1d"), args[3]);
             }
         }
 

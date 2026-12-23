@@ -18,9 +18,19 @@ public final class SellMultiplierService {
     private static final int MAX_SUFFIX_LENGTH = 16;
 
     private final SellMultiplierConfig config;
+    private volatile GlobalSellBoostManager globalBoostManager;
 
     public SellMultiplierService(SellMultiplierConfig config) {
         this.config = config;
+    }
+
+    public void setGlobalBoostManager(GlobalSellBoostManager globalBoostManager) {
+        this.globalBoostManager = globalBoostManager;
+    }
+
+    public double getActiveGlobalBoostMultiplier() {
+        GlobalSellBoostManager mgr = this.globalBoostManager;
+        return mgr != null ? mgr.getActiveMultiplier() : 1.0;
     }
 
     /**
@@ -71,13 +81,15 @@ public final class SellMultiplierService {
     }
 
     /**
-     * Ermittelt den effektiven Gesamt-Multiplikator ({@code base-multiplier * permissionMultiplier}).
+     * Ermittelt den effektiven Gesamt-Multiplikator ({@code base-multiplier * permissionMultiplier * globalBoost}).
      */
     public double resolveEffectiveMultiplier(Player player) {
         double base = config.getBaseMultiplier();
         double permMulti = resolvePermissionMultiplier(player);
+        double globalBoost = getActiveGlobalBoostMultiplier();
         double effective = BigDecimal.valueOf(base)
                 .multiply(BigDecimal.valueOf(permMulti))
+                .multiply(BigDecimal.valueOf(globalBoost))
                 .doubleValue();
         if (!Double.isFinite(effective) || effective < 0.0) {
             return 1.0;
