@@ -183,7 +183,7 @@ public final class PluginAddonCore extends JavaPlugin {
             this.chestShopGuiManager.closeAllSessions();
         }
         if (this.chestShopStorageManager != null) {
-            this.chestShopStorageManager.saveIfDirty();
+            this.chestShopStorageManager.flushSyncOnShutdown();
         }
         if (this.chestShopNotificationManager != null) {
             this.chestShopNotificationManager.saveIfDirty();

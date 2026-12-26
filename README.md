@@ -1,6 +1,6 @@
 # 🧩 PluginAddonCore – SmartSpawner & PhoenixShop Addon-Module
 
-Willkommen in der offiziellen Dokumentation für **PluginAddonCore** (Version 1.4.0).  
+Willkommen in der offiziellen Dokumentation für **PluginAddonCore** (Version 1.4.1).  
 PluginAddonCore erweitert **SmartSpawner** und **PhoenixShop** auf Paper 26.2 (Java 25) um konfigurierbare Spawner-Stapellimits, Sell-Multiplikatoren mit Live-GUI-Preisen sowie mehrseitige ChestShop-Lager.
 
 ---
@@ -17,6 +17,7 @@ PluginAddonCore erweitert **SmartSpawner** und **PhoenixShop** auf Paper 26.2 (J
 9. [Changelog v1.2.3](#changelog-v123)
 10. [Changelog v1.3.0](#changelog-v130)
 11. [Changelog v1.4.0](#changelog-v140)
+12. [Changelog v1.4.1](#changelog-v141)
 
 ---
 
@@ -133,3 +134,18 @@ Die fertige JAR liegt unter `build/libs/PluginAddonCore-1.1.1.jar`.
 * **PhoenixShop ChestShop Offline-Verkaufsbericht & Leer-Warnung (`ChestShopNotificationManager`):**
   * Erfasst Trades während der Offline-Zeit des Shop-Besitzers persistent (`chestshop-reports.yml`) und zeigt beim Join eine kompakte SmallCaps-Zusammenfassung (Verkäufe, Ankäufe, Umsatz/Ausgaben & knappe Shops).
   * Warnt Shop-Besitzer live per SmallCaps-Nachricht (mit Cooldown & sofortigem Leer-Alert), sobald der Gesamtbestand (physisch + Zusatzseiten) unter den konfigurierbaren Schwellenwert (Standard: `64`) fällt.
+
+---
+
+## Changelog v1.4.1
+
+### 🛡️ Sicherheits-, Bug- & Performance-Fixes (PhoenixShop & SmartSpawner)
+* **Versionierung:** Plugin auf Version `1.4.1` (`+0.0.1` Patch) angehoben.
+* **PhoenixShop – Stabiler Unified-Slot-Index & Doppelkisten-/Explosions-Schutz (`ChestShopRecord`, `ChestShopPageGuiManager`, `ChestShopBufferSynchronizer`, `ChestShopInventoryListener`):**
+  * `extraSlots` werden nun stabil per Unified-Slot-Index gespeichert (`slot-format: unified`, verlustfreie automatische Migration bestehender `chestshops.yml`-Einträge), sodass sich Items beim Wechsel zwischen Einzel- und Doppelkiste nicht mehr verschieben.
+  * `onBlockBreak` prüft beide Hälften einer Doppelkiste sowie die Schild-Integrität.
+  * `EntityExplodeEvent` & `BlockExplodeEvent` sichern Extra-Items durch sauberes Droppen und entfernen verwaiste Shop-Einträge.
+* **PhoenixShop – Debounced Async-Save (`ChestShopStorageManager`):**
+  * Speichert `chestshops.yml` nicht mehr synchron bei jedem Trade, GUI-Close oder Trichter-Transfer auf dem Main-Thread, sondern erstellt nach 5 Sekunden einen YAML-Snapshot und schreibt asynchron atomar auf Disk (mit synchronem Flush in `onDisable()`).
+* **SmartSpawner – Off-Hand Anti-Dupe-Guard (`SpawnerStackLimitListener`):**
+  * `onPlayerInteract` prüft nun sowohl Main-Hand als auch Off-Hand (`event.getHand()` / `event.getItem()`).

@@ -41,21 +41,22 @@ public final class ChestShopBufferSynchronizer {
 
         record.cleanupEmptyExtraSlots();
 
+        boolean changed = record.migrateAndReconcile(physicalInv);
+
         int physicalSize = physicalInv.getSize();
         int allowedPages = pageService.resolveAllowedPagesForShop(record);
-        int maxAllowedExtraSlots = ChestShopStorageManager.computeAllowedExtraSlots(allowedPages, physicalSize);
+        int maxAllowedUnifiedSlots = Math.max(1, allowedPages) * ChestShopStorageConfig.SLOTS_PER_PAGE;
+        boolean hasExtraCapacity = maxAllowedUnifiedSlots > physicalSize;
 
         String mode = record.getMode();
         ItemStack shopItem = record.getShopItem();
         ItemStack paymentItem = record.getPaymentItem();
 
-        boolean changed = false;
-
         switch (mode) {
             case "SELL" -> {
                 // Fuer Verkaufs-Shops: Physische Kiste moeglichst freihalten, damit Spieler verkaufen koennen
-                if (maxAllowedExtraSlots > 0) {
-                    changed |= pushAllToExtra(record, physicalInv, maxAllowedExtraSlots, null, 0);
+                if (hasExtraCapacity) {
+                    changed |= pushAllToExtra(record, physicalInv, physicalSize, maxAllowedUnifiedSlots, null, 0);
                 }
             }
             case "BOTH" -> {
@@ -63,15 +64,15 @@ public final class ChestShopBufferSynchronizer {
                 int desiredFreeSlots = Math.max(1, physicalSize - targetStockSlots);
 
                 // 1. Falls Zahlung in Items erfolgt, Zahlungs-Items zuerst in Extra-Seiten auslagern
-                if (paymentItem != null && maxAllowedExtraSlots > 0) {
-                    changed |= pushMatchingToExtra(record, physicalInv, maxAllowedExtraSlots, paymentItem, 0);
+                if (paymentItem != null && hasExtraCapacity) {
+                    changed |= pushMatchingToExtra(record, physicalInv, physicalSize, maxAllowedUnifiedSlots, paymentItem, 0);
                 }
 
                 // 2. Falls zu wenige freie Slots fuer Verkaeufe da sind -> Ueberschuss auslagern
                 int freeSlots = countEmptySlots(physicalInv);
-                if (freeSlots < desiredFreeSlots && maxAllowedExtraSlots > 0) {
+                if (freeSlots < desiredFreeSlots && hasExtraCapacity) {
                     int slotsToFree = desiredFreeSlots - freeSlots;
-                    changed |= pushExcessToExtra(record, physicalInv, maxAllowedExtraSlots, slotsToFree);
+                    changed |= pushExcessToExtra(record, physicalInv, physicalSize, maxAllowedUnifiedSlots, slotsToFree);
                 }
 
                 // 3. Falls zu wenig Ware fuer Kaeufe da ist -> Ware aus Extra-Seiten nachziehen
@@ -83,17 +84,17 @@ public final class ChestShopBufferSynchronizer {
             }
             case "BUY" -> {
                 int keepFreeSlots = 0;
-                if (paymentItem != null && maxAllowedExtraSlots > 0) {
+                if (paymentItem != null && hasExtraCapacity) {
                     keepFreeSlots = Math.max(2, (int) Math.round(physicalSize * config.getItemPaymentFreeRatio()));
                     // Bezahl-Items in Extra-Seiten verschieben, damit Platz fuer neue Bezahlungen bleibt
-                    changed |= pushMatchingToExtra(record, physicalInv, maxAllowedExtraSlots, paymentItem, 0);
+                    changed |= pushMatchingToExtra(record, physicalInv, physicalSize, maxAllowedUnifiedSlots, paymentItem, 0);
                 }
 
                 // Falls benoetigter Freiraum fuer Item-Zahlungen fehlt -> Platz schaffen
-                if (keepFreeSlots > 0 && maxAllowedExtraSlots > 0) {
+                if (keepFreeSlots > 0 && hasExtraCapacity) {
                     int freeSlots = countEmptySlots(physicalInv);
                     if (freeSlots < keepFreeSlots) {
-                        changed |= pushExcessToExtra(record, physicalInv, maxAllowedExtraSlots, keepFreeSlots - freeSlots);
+                        changed |= pushExcessToExtra(record, physicalInv, physicalSize, maxAllowedUnifiedSlots, keepFreeSlots - freeSlots);
                     }
                 }
 
@@ -152,12 +153,13 @@ public final class ChestShopBufferSynchronizer {
 
     /**
      * Verschiebt alle (oder nur passende) Items aus {@code physicalInv} in freie/unvollstaendige
-     * Slots von {@code record.extraSlots} innerhalb von {@code [0, maxAllowedExtraSlots)}.
+     * Slots von {@code record.extraSlots} innerhalb von {@code [minExtraSlot, maxAllowedUnifiedSlots)}.
      */
     private static boolean pushAllToExtra(
             ChestShopRecord record,
             Inventory physicalInv,
-            int maxAllowedExtraSlots,
+            int minExtraSlot,
+            int maxAllowedUnifiedSlots,
             @Nullable ItemStack onlyMatching,
             int keepPhysicalSlots
     ) {
@@ -174,7 +176,7 @@ public final class ChestShopBufferSynchronizer {
                 continue;
             }
 
-            ItemStack remaining = insertIntoExtraSlots(record, stack.clone(), maxAllowedExtraSlots);
+            ItemStack remaining = insertIntoExtraSlots(record, stack.clone(), minExtraSlot, maxAllowedUnifiedSlots);
             if (remaining == null || remaining.getAmount() != stack.getAmount()) {
                 physicalInv.setItem(slot, remaining);
                 changed = true;
@@ -189,17 +191,19 @@ public final class ChestShopBufferSynchronizer {
     private static boolean pushMatchingToExtra(
             ChestShopRecord record,
             Inventory physicalInv,
-            int maxAllowedExtraSlots,
+            int minExtraSlot,
+            int maxAllowedUnifiedSlots,
             ItemStack matchingItem,
             int keepPhysicalSlots
     ) {
-        return pushAllToExtra(record, physicalInv, maxAllowedExtraSlots, matchingItem, keepPhysicalSlots);
+        return pushAllToExtra(record, physicalInv, minExtraSlot, maxAllowedUnifiedSlots, matchingItem, keepPhysicalSlots);
     }
 
     private static boolean pushExcessToExtra(
             ChestShopRecord record,
             Inventory physicalInv,
-            int maxAllowedExtraSlots,
+            int minExtraSlot,
+            int maxAllowedUnifiedSlots,
             int slotsToFree
     ) {
         if (slotsToFree <= 0) {
@@ -214,7 +218,7 @@ public final class ChestShopBufferSynchronizer {
                 continue;
             }
 
-            ItemStack remaining = insertIntoExtraSlots(record, stack.clone(), maxAllowedExtraSlots);
+            ItemStack remaining = insertIntoExtraSlots(record, stack.clone(), minExtraSlot, maxAllowedUnifiedSlots);
             if (remaining == null || remaining.getAmount() != stack.getAmount()) {
                 physicalInv.setItem(slot, remaining);
                 changed = true;
@@ -277,7 +281,8 @@ public final class ChestShopBufferSynchronizer {
     private static @Nullable ItemStack insertIntoExtraSlots(
             ChestShopRecord record,
             ItemStack toInsert,
-            int maxAllowedExtraSlots
+            int minExtraSlot,
+            int maxAllowedUnifiedSlots
     ) {
         int maxStack = Math.max(1, toInsert.getMaxStackSize());
         int remainingAmount = toInsert.getAmount();
@@ -285,7 +290,7 @@ public final class ChestShopBufferSynchronizer {
         // 1. Bestehende unvollstaendige Stacks in erlaubten Extra-Slots auffuellen
         for (Map.Entry<Integer, ItemStack> entry : record.getExtraSlots().entrySet()) {
             int idx = entry.getKey();
-            if (idx < 0 || idx >= maxAllowedExtraSlots) {
+            if (idx < minExtraSlot || idx >= maxAllowedUnifiedSlots) {
                 continue;
             }
             ItemStack existing = entry.getValue();
@@ -305,7 +310,7 @@ public final class ChestShopBufferSynchronizer {
         }
 
         // 2. Freie Extra-Slots im erlaubten Bereich belegen
-        for (int idx = 0; idx < maxAllowedExtraSlots && remainingAmount > 0; idx++) {
+        for (int idx = minExtraSlot; idx < maxAllowedUnifiedSlots && remainingAmount > 0; idx++) {
             if (record.getExtraSlot(idx) == null) {
                 int place = Math.min(remainingAmount, maxStack);
                 ItemStack placed = toInsert.clone();

@@ -144,14 +144,19 @@ public final class SpawnerStackLimitListener implements Listener {
             return;
         }
 
-        Player player = event.getPlayer();
-        ItemStack mainHand = player.getInventory().getItemInMainHand();
-        if (mainHand.getType() != Material.SPAWNER) {
+        EquipmentSlot hand = event.getHand();
+        if (hand != EquipmentSlot.HAND && hand != EquipmentSlot.OFF_HAND) {
             return;
         }
 
-        // Nur Haupt-Hand verarbeiten, falls das Event fuer Off-Hand doppelt gefeuert wird
-        if (event.getHand() == EquipmentSlot.OFF_HAND) {
+        Player player = event.getPlayer();
+        ItemStack heldItem = event.getItem();
+        if (heldItem == null) {
+            heldItem = (hand == EquipmentSlot.OFF_HAND)
+                    ? player.getInventory().getItemInOffHand()
+                    : player.getInventory().getItemInMainHand();
+        }
+        if (heldItem == null || heldItem.getType() != Material.SPAWNER) {
             return;
         }
 
@@ -182,7 +187,7 @@ public final class SpawnerStackLimitListener implements Listener {
 
         // Fall B: Shift-Rechtsklick mit mehr Spawnern in der Hand als noch bis zum Spieler-Limit frei sind
         if (player.isSneaking()) {
-            int heldAmount = mainHand.getAmount();
+            int heldAmount = heldItem.getAmount();
             int maxGlobalSpace = Math.max(0, spawnerData.getMaxStackSize() - currentStackSize);
             int plannedAddition = Math.min(heldAmount, maxGlobalSpace);
 

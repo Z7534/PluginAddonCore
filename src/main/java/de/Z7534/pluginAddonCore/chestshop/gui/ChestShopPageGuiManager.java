@@ -79,6 +79,9 @@ public final class ChestShopPageGuiManager {
      *         {@code false}, wenn der normale Vanilla-Container geoeffnet werden soll
      */
     public boolean openShopGui(Player viewer, ChestShopRecord record, Inventory physicalInventory) {
+        if (record.migrateAndReconcile(physicalInventory)) {
+            storageManager.markDirty();
+        }
         int physicalSize = physicalInventory.getSize();
         int allowedPages = pageService.resolveAllowedPagesForShop(record);
         int highestOccupiedPage = record.getHighestOccupiedPage(physicalSize);
@@ -170,6 +173,9 @@ public final class ChestShopPageGuiManager {
         if (physicalInv == null) {
             physicalInv = storageManager.resolvePhysicalInventory(session.record);
         }
+        if (physicalInv != null && session.record.migrateAndReconcile(physicalInv)) {
+            storageManager.markDirty();
+        }
 
         int physicalSize = physicalInv != null ? physicalInv.getSize() : session.physicalSize;
         session.physicalSize = physicalSize;
@@ -185,8 +191,7 @@ public final class ChestShopPageGuiManager {
                     physicalInv.setItem(unifiedSlot, normalized);
                 }
             } else {
-                int extraIdx = unifiedSlot - physicalSize;
-                session.record.setExtraSlot(extraIdx, normalized);
+                session.record.setExtraSlot(unifiedSlot, normalized);
             }
         }
 
@@ -243,7 +248,7 @@ public final class ChestShopPageGuiManager {
             synchronizer.rebalance(session.record, physicalInv);
             ChestShopSignUpdater.updateSign(session.record, physicalInv);
         }
-        storageManager.saveNow();
+        storageManager.saveIfDirty();
 
         if (closePlayerView) {
             Player viewer = Bukkit.getPlayer(session.viewerUuid);
@@ -271,7 +276,7 @@ public final class ChestShopPageGuiManager {
             if (unifiedSlot < physicalSize) {
                 item = physicalInv.getItem(unifiedSlot);
             } else {
-                item = session.record.getExtraSlot(unifiedSlot - physicalSize);
+                item = session.record.getExtraSlot(unifiedSlot);
             }
             if (item != null && !item.getType().isAir() && item.getAmount() > 0) {
                 guiInv.setItem(guiSlot, item.clone());

@@ -21,10 +21,12 @@ import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.InventoryHolder;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.persistence.PersistentDataContainer;
+import org.bukkit.scheduler.BukkitTask;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.File;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
@@ -45,12 +47,16 @@ public final class ChestShopStorageManager {
             BlockFace.NORTH, BlockFace.SOUTH, BlockFace.EAST, BlockFace.WEST
     };
 
+    private static final long DEBOUNCE_SAVE_TICKS = 100L; // 5 Sekunden
+
     private final PluginAddonCore plugin;
     private final File storageFile;
 
     private final Map<String, ChestShopRecord> recordsBySignKey = new HashMap<>();
     private final Map<String, ChestShopRecord> recordsByContainerKey = new HashMap<>();
 
+    private final Object fileWriteLock = new Object();
+    private @Nullable BukkitTask pendingSaveTask;
     private boolean dirty = false;
 
     public ChestShopStorageManager(PluginAddonCore plugin) {
@@ -109,6 +115,9 @@ public final class ChestShopStorageManager {
                 record.setPaymentItem(paymentItem);
             }
 
+            String slotFormat = sec.getString("slot-format", "legacy");
+            record.setLegacyExtraSlots(!"unified".equalsIgnoreCase(slotFormat));
+
             ConfigurationSection extraSec = sec.getConfigurationSection("extra-slots");
             if (extraSec != null) {
                 for (String slotKey : extraSec.getKeys(false)) {
@@ -135,24 +144,75 @@ public final class ChestShopStorageManager {
 
     public void markDirty() {
         this.dirty = true;
+        scheduleDebouncedSave();
     }
 
+    /**
+     * Plant einen entprellten (debounced) asynchronen Schreibvorgang nach 5 Sekunden,
+     * sodass Trades, GUI-Aktionen und Trichter niemals synchron auf dem Main-Thread auf Disk schreiben.
+     */
+    public void scheduleDebouncedSave() {
+        if (!dirty || !plugin.isEnabled()) {
+            return;
+        }
+        if (pendingSaveTask != null) {
+            return;
+        }
+        pendingSaveTask = Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            pendingSaveTask = null;
+            if (!dirty) {
+                return;
+            }
+            String snapshot = buildYamlSnapshot();
+            dirty = false;
+            Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> writeYamlAtomically(snapshot));
+        }, DEBOUNCE_SAVE_TICKS);
+    }
+
+    /**
+     * Plant bei ungespeicherten Aenderungen den entprellten Async-Save (non-blocking).
+     * Fuer synchrones Flushen beim Plugin-Shutdown {@link #saveNow()} verwenden.
+     */
     public void saveIfDirty() {
         if (dirty) {
-            saveNow();
+            scheduleDebouncedSave();
         }
     }
 
     /**
-     * Speichert alle ChestShop-Datensaetze atomar (ueber temporaere Datei + Replace),
-     * damit ein Absturz waehrend des Schreibvorgangs niemals Daten beschaedigt.
+     * Flusht alle ausstehenden Aenderungen sofort synchron und atomar auf Disk
+     * (gedacht fuer {@code onDisable()}).
      */
     public void saveNow() {
-        if (!plugin.getDataFolder().exists() && !plugin.getDataFolder().mkdirs()) {
-            plugin.getLogger().warning("Konnte Plugin-Datenordner nicht erstellen: " + plugin.getDataFolder());
-            return;
+        if (pendingSaveTask != null) {
+            pendingSaveTask.cancel();
+            pendingSaveTask = null;
         }
+        String snapshot = buildYamlSnapshot();
+        dirty = false;
+        writeYamlAtomically(snapshot);
+    }
 
+    /**
+     * Flusht beim Shutdown nur dann synchron, wenn noch ungespeicherte Daten oder ein geplanter Task vorliegen.
+     */
+    public void flushSyncOnShutdown() {
+        boolean hadPending = pendingSaveTask != null;
+        if (pendingSaveTask != null) {
+            pendingSaveTask.cancel();
+            pendingSaveTask = null;
+        }
+        if (dirty || hadPending) {
+            String snapshot = buildYamlSnapshot();
+            dirty = false;
+            writeYamlAtomically(snapshot);
+        }
+    }
+
+    /**
+     * Erstellt auf dem Main-Thread einen threadsicheren YAML-Snapshot aller Datensaetze.
+     */
+    private String buildYamlSnapshot() {
         YamlConfiguration yaml = new YamlConfiguration();
         for (ChestShopRecord record : recordsBySignKey.values()) {
             record.cleanupEmptyExtraSlots();
@@ -161,6 +221,7 @@ public final class ChestShopStorageManager {
 
             yaml.set(path + "sign-key", record.getSignKey());
             yaml.set(path + "container-key", record.getContainerKey());
+            yaml.set(path + "slot-format", record.isLegacyExtraSlots() ? "legacy" : "unified");
             if (record.getOwnerUuid() != null) {
                 yaml.set(path + "owner-uuid", record.getOwnerUuid().toString());
             }
@@ -181,20 +242,48 @@ public final class ChestShopStorageManager {
                 yaml.set(path + "extra-slots." + entry.getKey(), entry.getValue());
             }
         }
+        return yaml.saveToString();
+    }
 
-        File tempFile = new File(plugin.getDataFolder(), "chestshops.yml.tmp");
-        try {
-            yaml.save(tempFile);
-            try {
-                Files.move(tempFile.toPath(), storageFile.toPath(),
-                        StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
-            } catch (IOException atomicUnsupported) {
-                Files.move(tempFile.toPath(), storageFile.toPath(), StandardCopyOption.REPLACE_EXISTING);
+    /**
+     * Schreibt den erzeugten YAML-Snapshot atomar (ueber temporaere Datei + Replace) auf Disk.
+     */
+    private void writeYamlAtomically(String yamlContent) {
+        synchronized (fileWriteLock) {
+            if (!plugin.getDataFolder().exists() && !plugin.getDataFolder().mkdirs()) {
+                plugin.getLogger().warning("Konnte Plugin-Datenordner nicht erstellen: " + plugin.getDataFolder());
+                return;
             }
-            dirty = false;
-        } catch (IOException e) {
-            plugin.getLogger().severe("Fehler beim Speichern von chestshops.yml: " + e.getMessage());
+
+            File tempFile = new File(plugin.getDataFolder(), "chestshops.yml.tmp");
+            try {
+                Files.writeString(tempFile.toPath(), yamlContent, StandardCharsets.UTF_8);
+                try {
+                    Files.move(tempFile.toPath(), storageFile.toPath(),
+                            StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+                } catch (IOException atomicUnsupported) {
+                    Files.move(tempFile.toPath(), storageFile.toPath(), StandardCopyOption.REPLACE_EXISTING);
+                }
+            } catch (IOException e) {
+                plugin.getLogger().severe("Fehler beim Speichern von chestshops.yml: " + e.getMessage());
+            }
         }
+    }
+
+    /**
+     * Aktualisiert den primaeren Container-Key eines bestehenden Datensatzes und pflegt den Index.
+     */
+    public void updateContainerKey(ChestShopRecord record, String newContainerKey) {
+        if (record == null || newContainerKey == null || newContainerKey.isBlank()) {
+            return;
+        }
+        if (newContainerKey.equals(record.getContainerKey())) {
+            return;
+        }
+        recordsByContainerKey.remove(record.getContainerKey(), record);
+        record.setContainerKey(newContainerKey);
+        recordsByContainerKey.put(newContainerKey, record);
+        markDirty();
     }
 
     public @Nullable ChestShopRecord getBySignLocation(@Nullable Location signLocation) {

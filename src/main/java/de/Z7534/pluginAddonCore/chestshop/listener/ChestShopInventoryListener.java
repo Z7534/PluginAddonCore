@@ -6,17 +6,22 @@ import de.Z7534.pluginAddonCore.chestshop.gui.ChestShopPageGuiManager;
 import de.Z7534.pluginAddonCore.chestshop.gui.ChestShopPageHolder;
 import de.Z7534.pluginAddonCore.chestshop.storage.ChestShopBufferSynchronizer;
 import de.Z7534.pluginAddonCore.chestshop.storage.ChestShopRecord;
+import de.Z7534.pluginAddonCore.chestshop.storage.ChestShopSignUpdater;
 import de.Z7534.pluginAddonCore.chestshop.storage.ChestShopStorageManager;
 import org.bukkit.Bukkit;
+import org.bukkit.Location;
 import org.bukkit.Sound;
 import org.bukkit.block.Block;
 import org.bukkit.block.Container;
+import org.bukkit.block.Sign;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.Action;
 import org.bukkit.event.block.BlockBreakEvent;
+import org.bukkit.event.block.BlockExplodeEvent;
+import org.bukkit.event.entity.EntityExplodeEvent;
 import org.bukkit.event.inventory.InventoryAction;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryCloseEvent;
@@ -27,6 +32,11 @@ import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 
 /**
  * Steuert das Oeffnen des Multi-Page ChestShop-Lager-GUIs beim Rechtsklick auf autorisierte
@@ -219,37 +229,112 @@ public final class ChestShopInventoryListener implements Listener {
     }
 
     /**
-     * Sicherheitsnetz falls ein Shop-Container ohne vorheriges {@code PlayerShopRemoveEvent} abgebaut wird.
+     * Sicherheitsnetz falls ein Shop-Container (inkl. beider Haelften einer Doppelkiste)
+     * oder das Shop-Schild ohne vorheriges {@code PlayerShopRemoveEvent} abgebaut wird.
      */
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onBlockBreak(BlockBreakEvent event) {
         Block broken = event.getBlock();
         ChestShopRecord record = storageManager.findByContainerBlock(broken);
         if (record == null) {
+            record = storageManager.getBySignLocation(broken.getLocation());
+        }
+        if (record == null) {
             return;
         }
 
-        // Nur eingreifen, wenn exakt der primäre Container-Block des Schilds zerstoert wurde
-        if (!ChestShopStorageManager.toLocationKey(broken.getLocation()).equals(record.getContainerKey())) {
+        final String signKey = record.getSignKey();
+        final Location dropLoc = broken.getLocation();
+        final Player breaker = event.getPlayer();
+
+        Bukkit.getScheduler().runTask(plugin, () -> verifyShopIntegrityAfterDestruction(signKey, dropLoc, breaker));
+    }
+
+    /**
+     * Explosions-Schutz (TNT, Creeper, Wither etc.): Droppt Extra-Items sicher und entfernt
+     * den Shop-Eintrag, wenn eine Shop-Kiste oder deren Schild gesprengt wird.
+     */
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onEntityExplode(EntityExplodeEvent event) {
+        handleExplodedBlocks(event.blockList());
+    }
+
+    /**
+     * Block-Explosions-Schutz (Bett im Nether/End, Respawn-Anchor etc.).
+     */
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onBlockExplode(BlockExplodeEvent event) {
+        handleExplodedBlocks(event.blockList());
+    }
+
+    private void handleExplodedBlocks(List<Block> explodedBlocks) {
+        if (explodedBlocks.isEmpty()) {
+            return;
+        }
+
+        Map<String, Location> affectedShops = new LinkedHashMap<>();
+        for (Block block : explodedBlocks) {
+            ChestShopRecord byContainer = storageManager.findByContainerBlock(block);
+            if (byContainer != null) {
+                affectedShops.putIfAbsent(byContainer.getSignKey(), block.getLocation());
+            }
+            ChestShopRecord bySign = storageManager.getBySignLocation(block.getLocation());
+            if (bySign != null) {
+                affectedShops.putIfAbsent(bySign.getSignKey(), block.getLocation());
+            }
+        }
+
+        if (affectedShops.isEmpty()) {
             return;
         }
 
         Bukkit.getScheduler().runTask(plugin, () -> {
-            // Falls PlayerShopRemoveEvent den Datensatz bereits sauber entfernt hat, nichts mehr tun
-            ChestShopRecord stillPresent = storageManager.getBySignKey(record.getSignKey());
-            if (stillPresent == null) {
-                return;
-            }
-            if (!ChestShopStorageManager.isSupportedContainer(broken)) {
-                guiManager.forceCloseShop(stillPresent.getSignKey());
-                int dropped = storageManager.dropExtraItems(stillPresent, broken.getLocation());
-                storageManager.removeRecord(stillPresent);
-                storageManager.saveIfDirty();
-                if (dropped > 0) {
-                    event.getPlayer().sendMessage(config.formatExtraItemsDropped(dropped));
-                }
+            for (Map.Entry<String, Location> entry : affectedShops.entrySet()) {
+                verifyShopIntegrityAfterDestruction(entry.getKey(), entry.getValue(), null);
             }
         });
+    }
+
+    /**
+     * Prueft 1 Tick nach Block-Abbau oder Explosion, ob Schild und Container noch intakt sind.
+     * Erkennt beide Haelften einer Doppelkiste: ueberlebt die primaere Haelfte samt Schild,
+     * wird nur ein ggf. offenes GUI geschlossen und das Schild aktualisiert; andernfalls
+     * werden Extra-Items gedroppt und der Shop-Datensatz sauber entfernt.
+     */
+    private void verifyShopIntegrityAfterDestruction(String signKey, Location fallbackDropLoc, @Nullable Player notifyPlayer) {
+        ChestShopRecord stillPresent = storageManager.getBySignKey(signKey);
+        if (stillPresent == null) {
+            return;
+        }
+
+        Location signLoc = ChestShopStorageManager.fromLocationKey(stillPresent.getSignKey());
+        boolean signIntact = signLoc != null
+                && signLoc.getWorld() != null
+                && signLoc.getBlock().getState() instanceof Sign;
+
+        Block resolvedContainer = signIntact ? ChestShopStorageManager.resolveContainerBlockFromSign(signLoc) : null;
+        if (signIntact && resolvedContainer != null && ChestShopStorageManager.isSupportedContainer(resolvedContainer)) {
+            // Shop ueberlebt (z. B. sekundaere Haelfte einer Doppelkiste wurde entfernt)
+            String survivingKey = ChestShopStorageManager.toLocationKey(resolvedContainer.getLocation());
+            if (!survivingKey.equals(stillPresent.getContainerKey())) {
+                storageManager.updateContainerKey(stillPresent, survivingKey);
+            }
+            guiManager.forceCloseShop(stillPresent.getSignKey());
+            Inventory phys = storageManager.resolvePhysicalInventory(stillPresent);
+            if (phys != null) {
+                ChestShopSignUpdater.updateSign(stillPresent, phys);
+            }
+            return;
+        }
+
+        // Schild oder primaerer Container zerstoert -> Extra-Items sichern und Datensatz entfernen
+        guiManager.forceCloseShop(stillPresent.getSignKey());
+        int dropped = storageManager.dropExtraItems(stillPresent, fallbackDropLoc);
+        storageManager.removeRecord(stillPresent);
+        storageManager.saveIfDirty();
+        if (dropped > 0 && notifyPlayer != null && notifyPlayer.isOnline()) {
+            notifyPlayer.sendMessage(config.formatExtraItemsDropped(dropped));
+        }
     }
 
     @EventHandler

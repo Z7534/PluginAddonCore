@@ -1,9 +1,12 @@
 package de.Z7534.pluginAddonCore.chestshop.storage;
 
 import de.Z7534.pluginAddonCore.chestshop.config.ChestShopStorageConfig;
+import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.NavigableMap;
 import java.util.TreeMap;
@@ -14,8 +17,10 @@ import java.util.UUID;
  * eines einzelnen PhoenixShop-ChestShops.
  * <p>
  * {@code extraSlots} speichert alle Items jenseits der physischen Container-Slots
- * als Sparse-Map ({@code extraIndex -> ItemStack}), wobei der vereinheitlichte
- * Slot-Index {@code u = physicalSize + extraIndex} gilt.
+ * als Sparse-Map ({@code unifiedSlot -> ItemStack}) mit stabilem Unified-Slot-Index
+ * (unabhaengig davon, ob der physische Container 27 oder 54 Slots besitzt).
+ * Bestehende Legacy-Daten ({@code extraIndex = unifiedSlot - physicalSize}) werden
+ * beim ersten Zugriff auf das physische Inventar verlustfrei migriert.
  */
 public final class ChestShopRecord {
 
@@ -29,6 +34,7 @@ public final class ChestShopRecord {
     private @Nullable ItemStack shopItem;
     private @Nullable ItemStack paymentItem;
     private boolean adminShop;
+    private boolean legacyExtraSlots;
 
     private final NavigableMap<Integer, ItemStack> extraSlots = new TreeMap<>();
 
@@ -123,6 +129,86 @@ public final class ChestShopRecord {
         this.adminShop = adminShop;
     }
 
+    public boolean isLegacyExtraSlots() {
+        return legacyExtraSlots;
+    }
+
+    public void setLegacyExtraSlots(boolean legacyExtraSlots) {
+        this.legacyExtraSlots = legacyExtraSlots;
+    }
+
+    /**
+     * Migriert Legacy-Extra-Slots ({@code extraIndex}) einmalig in stabile Unified-Slot-Indizes
+     * ({@code physicalSize + extraIndex}) und verschiebt bei einer Kisten-Vergroesserung
+     * (z. B. Einzelkiste 27 -> Doppelkiste 54) alle Extra-Slots unterhalb von {@code physicalSize}
+     * verlustfrei in die neuen physischen Slots (oder freie Slots >= {@code physicalSize}),
+     * sodass sich Slots auf Seite 2..N niemals verschieben.
+     *
+     * @return {@code true}, wenn Daten migriert oder verschoben wurden
+     */
+    public boolean migrateAndReconcile(@Nullable Inventory physicalInv) {
+        if (physicalInv == null) {
+            return false;
+        }
+        int physicalSize = physicalInv.getSize();
+        boolean changed = false;
+
+        if (legacyExtraSlots) {
+            if (!extraSlots.isEmpty()) {
+                NavigableMap<Integer, ItemStack> migrated = new TreeMap<>();
+                for (Map.Entry<Integer, ItemStack> entry : extraSlots.entrySet()) {
+                    if (entry.getKey() != null && entry.getKey() >= 0 && entry.getValue() != null
+                            && !entry.getValue().getType().isAir() && entry.getValue().getAmount() > 0) {
+                        migrated.put(physicalSize + entry.getKey(), entry.getValue());
+                    }
+                }
+                extraSlots.clear();
+                extraSlots.putAll(migrated);
+            }
+            legacyExtraSlots = false;
+            changed = true;
+        }
+
+        // Falls ein Shop von Einzelkiste (27) zu Doppelkiste (54) erweitert wurde:
+        // Extra-Slots im Bereich [0, physicalSize) verlustfrei in die physische Kiste uebernehmen.
+        List<Integer> overlappingKeys = new ArrayList<>();
+        for (Integer key : extraSlots.keySet()) {
+            if (key < physicalSize) {
+                overlappingKeys.add(key);
+            } else {
+                break;
+            }
+        }
+        if (!overlappingKeys.isEmpty()) {
+            for (Integer key : overlappingKeys) {
+                ItemStack stack = extraSlots.remove(key);
+                if (stack == null || stack.getType().isAir() || stack.getAmount() <= 0) {
+                    continue;
+                }
+                changed = true;
+                ItemStack existingAtSlot = physicalInv.getItem(key);
+                if (existingAtSlot == null || existingAtSlot.getType().isAir()) {
+                    physicalInv.setItem(key, stack);
+                    continue;
+                }
+                // Zielslot belegt -> in beliebigen freien physischen Slot legen
+                Map<Integer, ItemStack> leftover = physicalInv.addItem(stack);
+                for (ItemStack rem : leftover.values()) {
+                    if (rem == null || rem.getType().isAir() || rem.getAmount() <= 0) {
+                        continue;
+                    }
+                    int freeIdx = physicalSize;
+                    while (extraSlots.containsKey(freeIdx)) {
+                        freeIdx++;
+                    }
+                    extraSlots.put(freeIdx, rem);
+                }
+            }
+        }
+
+        return changed;
+    }
+
     public NavigableMap<Integer, ItemStack> getExtraSlots() {
         return extraSlots;
     }
@@ -171,8 +257,8 @@ public final class ChestShopRecord {
         if (extraSlots.isEmpty()) {
             return 1;
         }
-        int highestExtraIndex = extraSlots.lastKey();
-        int unifiedSlot = physicalInventorySize + highestExtraIndex;
+        int highestKey = extraSlots.lastKey();
+        int unifiedSlot = legacyExtraSlots ? (physicalInventorySize + highestKey) : highestKey;
         return (unifiedSlot / ChestShopStorageConfig.SLOTS_PER_PAGE) + 1;
     }
 
