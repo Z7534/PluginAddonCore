@@ -1,6 +1,6 @@
 # 🧩 PluginAddonCore – SmartSpawner & PhoenixShop Addon-Module
 
-Willkommen in der offiziellen Dokumentation für **PluginAddonCore** (Version 1.5.0).  
+Willkommen in der offiziellen Dokumentation für **PluginAddonCore** (Version 1.5.1).  
 PluginAddonCore erweitert **SmartSpawner** und **PhoenixShop** auf Paper 26.2 (Java 25) um konfigurierbare Spawner-Stapellimits, Sell-Multiplikatoren mit Live-GUI-Preisen, vollständiges natives CoreProtect-Logging sowie mehrseitige ChestShop-Lager.
 
 ---
@@ -19,6 +19,7 @@ PluginAddonCore erweitert **SmartSpawner** und **PhoenixShop** auf Paper 26.2 (J
 11. [Changelog v1.4.0](#changelog-v140)
 12. [Changelog v1.4.1](#changelog-v141)
 13. [Changelog v1.5.0](#changelog-v150)
+14. [Changelog v1.5.1](#changelog-v151)
 
 ---
 
@@ -71,7 +72,7 @@ PluginAddonCore erweitert **SmartSpawner** und **PhoenixShop** auf Paper 26.2 (J
 $env:JAVA_HOME = "C:\Program Files\Java\jdk-25.0.3"
 .\gradlew.bat build --no-daemon
 ```
-Die fertige JAR liegt unter `build/libs/PluginAddonCore-1.5.0.jar`.
+Die fertige JAR liegt unter `build/libs/PluginAddonCore-1.5.1.jar`.
 
 ---
 
@@ -170,3 +171,14 @@ Die fertige JAR liegt unter `build/libs/PluginAddonCore-1.5.0.jar`.
   * **Natives `/co inspect` (Rechtsklick = Item-/Container-Log, Linksklick = Block-Log):** Registriert `Material.SPAWNER` sauber in CoreProtects `BlockGroup.CONTAINERS` (konfigurierbar) und blockiert während aktivem `/co i` das Öffnen von SmartSpawner-GUIs, Stacken, Egg-Wechsel und Abbauen.
 * **Konfiguration & Admin-Befehl:** Neue Sektion `spawner-coreprotect` in `config.yml` (Auto-Sync via `ConfigUtil`) und neuer Status-Befehl `/pac spawner coreprotect`.
 * **Unit-Tests:** JUnit-5-Testsuite für `InventoryDiffCalculator`, `SpawnerCoreProtectConfig` und `SpawnerCoreProtectListener`-Hilfslogik ergänzt.
+
+---
+
+## Changelog v1.5.1
+
+### 🏷️ Spawner-Typ-Anzeige im CoreProtect Hover-Tooltip
+* **Versionierung:** Plugin auf Version `1.5.1` (`+0.0.1` Patch) angehoben.
+* **Spawner-Typ-Hover-Tooltip (`SmartSpawnerReflectionBridge`, `SpawnerCoreProtectListener`):**
+  * Alle in CoreProtect (`co_container`) geloggten Spawner-Stacks (`+N` / `-N spawner` bei Platzieren, Stacken, Abbauen, GUI-Entfernen & Explosionen) tragen nun nativen `DisplayName` und `Lore` (z. B. `Iron Golem Spawner` / `iron_golem_spawner` bzw. `Diamond Item Spawner` / `diamond_item_spawner` bei Item-Spawnern via PDC/`SpawnerDataDTO`).
+  * Beim Hovern über `xN spawner` in `/co inspect` und `/co lookup` zeigt CoreProtect den exakten Spawner-Typ direkt an, während `/co l b:spawner` und `/co rollback` zu 100 % kompatibel bleiben.
+  * Unit-Tests in `SpawnerCoreProtectTest` um Mob- und Item-Spawner-Formatierung erweitert.

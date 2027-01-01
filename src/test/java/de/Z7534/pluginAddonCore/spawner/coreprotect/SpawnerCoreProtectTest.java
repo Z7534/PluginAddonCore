@@ -93,4 +93,34 @@ class SpawnerCoreProtectTest {
         assertFalse(SmartSpawnerReflectionBridge.isSmartSpawnerLocation(null));
         assertTrue(SmartSpawnerReflectionBridge.snapshotVirtualInventory(null).isEmpty());
     }
+
+    @Test
+    void formatsMobSpawnerAndItemSpawnerTooltipsCleanly() {
+        assertEquals(
+                "Iron Golem Spawner",
+                SmartSpawnerReflectionBridge.formatSpawnerDisplayNameFromNames("IRON_GOLEM", null)
+        );
+        assertEquals(
+                "iron_golem_spawner",
+                SmartSpawnerReflectionBridge.formatSpawnerTypeKeyFromNames("IRON_GOLEM", null)
+        );
+
+        assertEquals(
+                "Diamond Item Spawner",
+                SmartSpawnerReflectionBridge.formatSpawnerDisplayNameFromNames("ITEM", "DIAMOND")
+        );
+        assertEquals(
+                "diamond_item_spawner",
+                SmartSpawnerReflectionBridge.formatSpawnerTypeKeyFromNames("ITEM", "DIAMOND")
+        );
+
+        assertEquals(
+                "SmartSpawner",
+                SmartSpawnerReflectionBridge.formatSpawnerDisplayNameFromNames(null, null)
+        );
+        assertEquals(
+                "spawner",
+                SmartSpawnerReflectionBridge.formatSpawnerTypeKeyFromNames("UNKNOWN", null)
+        );
+    }
 }

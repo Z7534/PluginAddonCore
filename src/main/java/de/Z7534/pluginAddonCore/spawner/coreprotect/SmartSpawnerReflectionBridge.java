@@ -3,15 +3,19 @@ package de.Z7534.pluginAddonCore.spawner.coreprotect;
 import github.nighter.smartspawner.api.SmartSpawnerAPI;
 import github.nighter.smartspawner.api.SmartSpawnerProvider;
 import github.nighter.smartspawner.api.data.SpawnerDataDTO;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.TextDecoration;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
 import org.bukkit.block.CreatureSpawner;
 import org.bukkit.entity.EntityType;
 import org.bukkit.inventory.InventoryHolder;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.BlockStateMeta;
 import org.bukkit.inventory.meta.ItemMeta;
+import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.plugin.Plugin;
 import org.jetbrains.annotations.Nullable;
 
@@ -19,6 +23,7 @@ import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 /**
@@ -231,26 +236,147 @@ public final class SmartSpawnerReflectionBridge {
     }
 
     /**
-     * Erstellt ein repraesentatives Spawner-{@link ItemStack} mit {@code EntityType}-Metadata
-     * fuer CoreProtect Container-Logs ({@code +N spawner} / {@code -N spawner}).
+     * Erstellt ein repraesentatives Spawner-{@link ItemStack} mit {@code EntityType}-Metadata,
+     * {@code DisplayName} (z. B. {@code Iron Golem Spawner}) und {@code Lore} (z. B. {@code iron_golem_spawner})
+     * fuer CoreProtect Container-Logs, sodass der genaue Spawner-Typ im Hover-Tooltip von {@code /co i}
+     * und {@code /co l} sofort sichtbar ist.
      */
     public static ItemStack createSpawnerLogItem(@Nullable EntityType entityType, int amount) {
+        return createSpawnerLogItem(entityType, null, amount);
+    }
+
+    public static ItemStack createSpawnerLogItem(
+            @Nullable EntityType entityType,
+            @Nullable Material itemSpawnerMaterial,
+            int amount
+    ) {
         int safeAmount = Math.max(1, amount);
         ItemStack stack = new ItemStack(Material.SPAWNER, safeAmount);
-        if (entityType != null && entityType != EntityType.UNKNOWN) {
-            try {
-                ItemMeta meta = stack.getItemMeta();
-                if (meta instanceof BlockStateMeta blockStateMeta
+        try {
+            ItemMeta meta = stack.getItemMeta();
+            if (meta != null) {
+                if (entityType != null && entityType != EntityType.UNKNOWN
+                        && meta instanceof BlockStateMeta blockStateMeta
                         && blockStateMeta.getBlockState() instanceof CreatureSpawner cs) {
                     cs.setSpawnedType(entityType);
                     blockStateMeta.setBlockState(cs);
-                    stack.setItemMeta(blockStateMeta);
                 }
-            } catch (Throwable ignored) {
-                // Fallback: reiner SPAWNER-Stack ohne BlockStateMeta
+
+                String displayName = formatSpawnerDisplayName(entityType, itemSpawnerMaterial);
+                String typeKey = formatSpawnerTypeKey(entityType, itemSpawnerMaterial);
+                meta.displayName(Component.text(displayName).decoration(TextDecoration.ITALIC, false));
+                meta.lore(List.of(Component.text(typeKey).decoration(TextDecoration.ITALIC, false)));
+                stack.setItemMeta(meta);
             }
+        } catch (Throwable ignored) {
+            // Fallback: reiner SPAWNER-Stack ohne ItemMeta
         }
         return stack;
+    }
+
+    /**
+     * Liest das gespawnte Item-Material eines SmartSpawner Item-Spawners aus dem PDC des Items in der Hand.
+     */
+    public static @Nullable Material extractItemSpawnerMaterial(@Nullable ItemStack item) {
+        if (item == null || item.getType() != Material.SPAWNER || !item.hasItemMeta()) {
+            return null;
+        }
+        try {
+            Plugin smartSpawner = Bukkit.getPluginManager().getPlugin("SmartSpawner");
+            if (smartSpawner == null) {
+                return null;
+            }
+            ItemMeta meta = item.getItemMeta();
+            if (meta == null) {
+                return null;
+            }
+            NamespacedKey key = new NamespacedKey(smartSpawner, "item_spawner_material");
+            String materialName = meta.getPersistentDataContainer().get(key, PersistentDataType.STRING);
+            if (materialName == null || materialName.isBlank()) {
+                return null;
+            }
+            return Material.matchMaterial(materialName);
+        } catch (Throwable ignored) {
+            return null;
+        }
+    }
+
+    /**
+     * Formatiert einen lesbaren Spawner-Anzeigenamen fuer CoreProtect Hover-Tooltips
+     * (z. B. {@code Iron Golem Spawner} oder {@code Diamond Item Spawner}).
+     */
+    public static String formatSpawnerDisplayName(
+            @Nullable EntityType entityType,
+            @Nullable Material itemSpawnerMaterial
+    ) {
+        String matName = (itemSpawnerMaterial != null && !itemSpawnerMaterial.isAir())
+                ? itemSpawnerMaterial.name()
+                : null;
+        String entName = (entityType != null && entityType != EntityType.UNKNOWN)
+                ? entityType.name()
+                : null;
+        return formatSpawnerDisplayNameFromNames(entName, matName);
+    }
+
+    static String formatSpawnerDisplayNameFromNames(
+            @Nullable String entityTypeName,
+            @Nullable String itemMaterialName
+    ) {
+        if (itemMaterialName != null && !itemMaterialName.isBlank()) {
+            return toTitleCase(itemMaterialName) + " Item Spawner";
+        }
+        if (entityTypeName != null && !entityTypeName.isBlank() && !"UNKNOWN".equalsIgnoreCase(entityTypeName)) {
+            return toTitleCase(entityTypeName) + " Spawner";
+        }
+        return "SmartSpawner";
+    }
+
+    /**
+     * Formatiert den eindeutigen Spawner-Typ-Schluessel fuer die CoreProtect-Tooltip-Lore
+     * (z. B. {@code iron_golem_spawner} oder {@code diamond_item_spawner}).
+     */
+    public static String formatSpawnerTypeKey(
+            @Nullable EntityType entityType,
+            @Nullable Material itemSpawnerMaterial
+    ) {
+        String matName = (itemSpawnerMaterial != null && !itemSpawnerMaterial.isAir())
+                ? itemSpawnerMaterial.name()
+                : null;
+        String entName = (entityType != null && entityType != EntityType.UNKNOWN)
+                ? entityType.name()
+                : null;
+        return formatSpawnerTypeKeyFromNames(entName, matName);
+    }
+
+    static String formatSpawnerTypeKeyFromNames(
+            @Nullable String entityTypeName,
+            @Nullable String itemMaterialName
+    ) {
+        if (itemMaterialName != null && !itemMaterialName.isBlank()) {
+            return itemMaterialName.toLowerCase(Locale.ROOT) + "_item_spawner";
+        }
+        if (entityTypeName != null && !entityTypeName.isBlank() && !"UNKNOWN".equalsIgnoreCase(entityTypeName)) {
+            return entityTypeName.toLowerCase(Locale.ROOT) + "_spawner";
+        }
+        return "spawner";
+    }
+
+    private static String toTitleCase(String enumName) {
+        String[] parts = enumName.toLowerCase(Locale.ROOT).split("_");
+        StringBuilder sb = new StringBuilder(enumName.length());
+        for (String part : parts) {
+            if (part.isEmpty()) {
+                continue;
+            }
+            if (!sb.isEmpty()) {
+                sb.append(' ');
+            }
+            sb.append(Character.toUpperCase(part.charAt(0)));
+            if (part.length() > 1) {
+                sb.append(part.substring(1));
+            }
+        }
+        return sb.toString();
     }
 
     private static void ensureHolderMethods(ClassLoader classLoader) {

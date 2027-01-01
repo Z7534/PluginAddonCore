@@ -185,7 +185,10 @@ public final class SpawnerCoreProtectListener implements Listener {
 
         Block block = loc.getBlock();
         bridge.logBlockPlace(player.getName(), loc, Material.SPAWNER, block.getBlockData());
-        ItemStack spawnerItem = SmartSpawnerReflectionBridge.createSpawnerLogItem(event.getEntityType(), added);
+        Material itemSpawnerMat = resolveItemSpawnerMaterial(loc, event.getEntityType());
+        ItemStack spawnerItem = SmartSpawnerReflectionBridge.createSpawnerLogItem(
+                event.getEntityType(), itemSpawnerMat, added
+        );
         bridge.logContainerAdd(player.getName(), loc, List.of(spawnerItem));
     }
 
@@ -208,8 +211,11 @@ public final class SpawnerCoreProtectListener implements Listener {
         }
 
         // CoreProtects BlockPlaceListener loggt den 1x Block-Place in co_block bereits nativ;
-        // wir loggen zusaetzlich die exakte Spawner-Stueckzahl (+N spawner) im Container-Log.
-        ItemStack spawnerItem = SmartSpawnerReflectionBridge.createSpawnerLogItem(pending.entityType, pending.quantity);
+        // wir loggen zusaetzlich die exakte Spawner-Stueckzahl (+N spawner) inkl. Typ-Tooltip im Container-Log.
+        Material itemSpawnerMat = SmartSpawnerReflectionBridge.extractItemSpawnerMaterial(event.getItemInHand());
+        ItemStack spawnerItem = SmartSpawnerReflectionBridge.createSpawnerLogItem(
+                pending.entityType, itemSpawnerMat, pending.quantity
+        );
         bridge.logContainerAdd(player.getName(), loc, List.of(spawnerItem));
     }
 
@@ -235,7 +241,10 @@ public final class SpawnerCoreProtectListener implements Listener {
             Block block = loc.getBlock();
             // SmartSpawner bricht BlockBreakEvent ab -> CoreProtect verpasst es ohne unseren Hook
             bridge.logBlockRemoval(playerName, loc, Material.SPAWNER, block.getBlockData());
-            ItemStack spawnerItem = SmartSpawnerReflectionBridge.createSpawnerLogItem(event.getEntityType(), brokenAmount);
+            Material itemSpawnerMat = resolveItemSpawnerMaterial(loc, event.getEntityType());
+            ItemStack spawnerItem = SmartSpawnerReflectionBridge.createSpawnerLogItem(
+                    event.getEntityType(), itemSpawnerMat, brokenAmount
+            );
             bridge.logContainerRemove(playerName, loc, List.of(spawnerItem));
         }
 
@@ -280,10 +289,13 @@ public final class SpawnerCoreProtectListener implements Listener {
         int removedAmount = Math.max(1, Math.abs(event.getChangeAmount()));
         SpawnerDataDTO dto = SmartSpawnerReflectionBridge.getSpawnerDto(loc);
         EntityType entityType = dto != null ? dto.getEntityType() : null;
+        Material itemSpawnerMat = dto != null && dto.isItemSpawner() ? dto.getSpawnedItemMaterial() : null;
 
         Block block = loc.getBlock();
         bridge.logBlockRemoval(player.getName(), loc, Material.SPAWNER, block.getBlockData());
-        ItemStack spawnerItem = SmartSpawnerReflectionBridge.createSpawnerLogItem(entityType, removedAmount);
+        ItemStack spawnerItem = SmartSpawnerReflectionBridge.createSpawnerLogItem(
+                entityType, itemSpawnerMat, removedAmount
+        );
         bridge.logContainerRemove(player.getName(), loc, List.of(spawnerItem));
     }
 
@@ -299,7 +311,10 @@ public final class SpawnerCoreProtectListener implements Listener {
 
         String actor = resolveExplosionActor(event.getEntity());
         int quantity = Math.max(1, event.getQuantity());
-        ItemStack spawnerItem = SmartSpawnerReflectionBridge.createSpawnerLogItem(event.getEntityType(), quantity);
+        Material itemSpawnerMat = resolveItemSpawnerMaterial(loc, event.getEntityType());
+        ItemStack spawnerItem = SmartSpawnerReflectionBridge.createSpawnerLogItem(
+                event.getEntityType(), itemSpawnerMat, quantity
+        );
         bridge.logContainerRemove(actor, loc, List.of(spawnerItem));
     }
 
@@ -528,6 +543,14 @@ public final class SpawnerCoreProtectListener implements Listener {
             pruneOldEntries(lastInteractionTimestamps, now, INTERACTION_DEBOUNCE_MS * 10L);
         }
         bridge.logInteraction(player.getName(), loc);
+    }
+
+    private static @Nullable Material resolveItemSpawnerMaterial(Location loc, @Nullable EntityType entityType) {
+        if (entityType != null && entityType != EntityType.ITEM) {
+            return null;
+        }
+        SpawnerDataDTO dto = SmartSpawnerReflectionBridge.getSpawnerDto(loc);
+        return (dto != null && dto.isItemSpawner()) ? dto.getSpawnedItemMaterial() : null;
     }
 
     static String resolveExplosionActor(@Nullable Entity entity) {
