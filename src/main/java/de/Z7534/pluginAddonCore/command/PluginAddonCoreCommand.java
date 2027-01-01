@@ -7,6 +7,8 @@ import de.Z7534.pluginAddonCore.chestshop.storage.ChestShopRecord;
 import de.Z7534.pluginAddonCore.chestshop.storage.ChestShopStorageManager;
 import de.Z7534.pluginAddonCore.spawner.config.SellMultiplierConfig;
 import de.Z7534.pluginAddonCore.spawner.config.StackLimitConfig;
+import de.Z7534.pluginAddonCore.spawner.coreprotect.SpawnerCoreProtectBridge;
+import de.Z7534.pluginAddonCore.spawner.coreprotect.SpawnerCoreProtectConfig;
 import de.Z7534.pluginAddonCore.spawner.service.GlobalSellBoostManager;
 import de.Z7534.pluginAddonCore.spawner.service.SellMultiplierService;
 import net.kyori.adventure.text.minimessage.MiniMessage;
@@ -48,6 +50,8 @@ public final class PluginAddonCoreCommand implements CommandExecutor, TabComplet
     private final SellMultiplierConfig sellMultiplierConfig;
     private final SellMultiplierService sellMultiplierService;
     private final GlobalSellBoostManager globalSellBoostManager;
+    private final SpawnerCoreProtectConfig spawnerCoreProtectConfig;
+    private final @Nullable SpawnerCoreProtectBridge spawnerCoreProtectBridge;
     private final ChestShopStorageConfig chestShopConfig;
     private final ChestShopPageService chestShopPageService;
     private final ChestShopStorageManager chestShopStorageManager;
@@ -58,6 +62,8 @@ public final class PluginAddonCoreCommand implements CommandExecutor, TabComplet
             SellMultiplierConfig sellMultiplierConfig,
             SellMultiplierService sellMultiplierService,
             GlobalSellBoostManager globalSellBoostManager,
+            SpawnerCoreProtectConfig spawnerCoreProtectConfig,
+            @Nullable SpawnerCoreProtectBridge spawnerCoreProtectBridge,
             ChestShopStorageConfig chestShopConfig,
             ChestShopPageService chestShopPageService,
             ChestShopStorageManager chestShopStorageManager
@@ -67,6 +73,8 @@ public final class PluginAddonCoreCommand implements CommandExecutor, TabComplet
         this.sellMultiplierConfig = sellMultiplierConfig;
         this.sellMultiplierService = sellMultiplierService;
         this.globalSellBoostManager = globalSellBoostManager;
+        this.spawnerCoreProtectConfig = spawnerCoreProtectConfig;
+        this.spawnerCoreProtectBridge = spawnerCoreProtectBridge;
         this.chestShopConfig = chestShopConfig;
         this.chestShopPageService = chestShopPageService;
         this.chestShopStorageManager = chestShopStorageManager;
@@ -131,6 +139,7 @@ public final class PluginAddonCoreCommand implements CommandExecutor, TabComplet
             }
             case "multi" -> handleMultiCheck(sender, args);
             case "boost" -> handleSpawnerBoost(sender, args);
+            case "coreprotect" -> handleCoreProtectStatus(sender);
             default -> sendSpawnerHelp(sender, label);
         }
     }
@@ -257,6 +266,31 @@ public final class PluginAddonCoreCommand implements CommandExecutor, TabComplet
         }
     }
 
+    private void handleCoreProtectStatus(CommandSender sender) {
+        boolean hooked = spawnerCoreProtectBridge != null && spawnerCoreProtectBridge.isAvailable();
+        boolean enabled = spawnerCoreProtectConfig != null && spawnerCoreProtectConfig.isEnabled();
+        String hookStatus = hooked
+                ? "<green>ᴠᴇʀʙᴜɴᴅᴇɴ <dark_gray>(<gray>ᴀᴘɪ ᴠ" + spawnerCoreProtectBridge.getApiVersion() + "<dark_gray>)"
+                : "<red>ɴɪᴄʜᴛ ᴠᴇʀʙᴜɴᴅᴇɴ";
+        String configStatus = enabled ? "<green>ᴀᴋᴛɪᴠ" : "<red>ᴅᴇᴀᴋᴛɪᴠɪᴇʀᴛ";
+        sendSpawner(sender, "<gray>ᴄᴏʀᴇᴘʀᴏᴛᴇᴄᴛ-ꜱᴘᴀᴡɴᴇʀ-ʟᴏɢɢɪɴɢ: " + configStatus + " <dark_gray>| <gray>ʜᴏᴏᴋ: " + hookStatus);
+        if (spawnerCoreProtectConfig != null) {
+            sender.sendMessage(MM.deserialize("<dark_gray> • <gray>ᴘʟᴀᴛᴢɪᴇʀᴇɴ/ꜱᴛᴀᴄᴋᴇɴ: " + fmtFlag(spawnerCoreProtectConfig.isLogPlaceAndStack())
+                    + " <dark_gray>| <gray>ᴀʙʙᴀᴜᴇɴ/ᴇɴᴛꜰᴇʀɴᴇɴ: " + fmtFlag(spawnerCoreProtectConfig.isLogBreakAndRemove())
+                    + " <dark_gray>| <gray>ᴇxᴘʟᴏꜱɪᴏɴᴇɴ: " + fmtFlag(spawnerCoreProtectConfig.isLogExplosions())));
+            sender.sendMessage(MM.deserialize("<dark_gray> • <gray>ʟᴀɢᴇʀ-ᴋʟɪᴄᴋꜱ: " + fmtFlag(spawnerCoreProtectConfig.isLogStorageClicks())
+                    + " <dark_gray>| <gray>ᴛᴀᴋᴇ-ᴀʟʟ: " + fmtFlag(spawnerCoreProtectConfig.isLogTakeAll())
+                    + " <dark_gray>| <gray>ᴅʀᴏᴘ-ᴀʟʟ: " + fmtFlag(spawnerCoreProtectConfig.isLogDropAll())
+                    + " <dark_gray>| <gray>ꜱᴇʟʟ-ᴀʟʟ: " + fmtFlag(spawnerCoreProtectConfig.isLogSellAll())));
+            sender.sendMessage(MM.deserialize("<dark_gray> • <gray>/ᴄᴏ ɪ ʀᴇᴄʜᴛꜱᴋʟɪᴄᴋ: " + fmtFlag(spawnerCoreProtectConfig.isEnableInspectorRightClick())
+                    + " <dark_gray>| <gray>ɪɴᴛᴇʀᴀᴋᴛɪᴏɴᴇɴ: " + fmtFlag(spawnerCoreProtectConfig.isLogInteractions())));
+        }
+    }
+
+    private static String fmtFlag(boolean value) {
+        return value ? "<green>ᴀɴ" : "<red>ᴀᴜꜱ";
+    }
+
     private void handleChestShopPagesCheck(CommandSender sender, String[] args) {
         Player target = resolveTargetPlayer(sender, args, "/pac chestshop pages <Spieler>", false);
         if (target == null) return;
@@ -323,6 +357,7 @@ public final class PluginAddonCoreCommand implements CommandExecutor, TabComplet
         sender.sendMessage(MM.deserialize("<dark_gray> • <#55C4FF>/" + cmd + " spawner multi [spieler] <dark_gray>- <gray>ᴢᴇɪɢᴛ ᴅᴇɴ ᴀᴋᴛɪᴠᴇɴ ꜱᴇʟʟ-ᴍᴜʟᴛɪᴘʟɪᴋᴀᴛᴏʀ"));
         sender.sendMessage(MM.deserialize("<dark_gray> • <#55C4FF>/" + cmd + " spawner boost <multi> <dauer> <dark_gray>- <gray>ꜱᴛᴀʀᴛᴇᴛ ɢʟᴏʙᴀʟᴇɴ ꜱᴇʟʟ-ʙᴏᴏꜱᴛᴇʀ"));
         sender.sendMessage(MM.deserialize("<dark_gray> • <#55C4FF>/" + cmd + " spawner boost <status|stop> <dark_gray>- <gray>ꜱᴛᴀᴛᴜꜱ ᴏᴅᴇʀ ꜱᴛᴏᴘᴘ ᴅᴇꜱ ʙᴏᴏꜱᴛᴇʀꜱ"));
+        sender.sendMessage(MM.deserialize("<dark_gray> • <#55C4FF>/" + cmd + " spawner coreprotect <dark_gray>- <gray>ᴢᴇɪɢᴛ ᴅᴇɴ ᴄᴏʀᴇᴘʀᴏᴛᴇᴄᴛ-ʟᴏɢɢɪɴɢ-ꜱᴛᴀᴛᴜꜱ"));
     }
 
     private void sendChestShopHelp(CommandSender sender, String cmd) {
@@ -368,7 +403,7 @@ public final class PluginAddonCoreCommand implements CommandExecutor, TabComplet
         String first = args[0].toLowerCase(Locale.ROOT);
         if (args.length == 2) {
             if ("spawner".equals(first) && hasSpawnerAdmin) {
-                return filterPrefix(List.of("reload", "multi", "boost"), args[1]);
+                return filterPrefix(List.of("reload", "multi", "boost", "coreprotect"), args[1]);
             }
             if ("chestshop".equals(first) && hasChestShopAdmin) {
                 return filterPrefix(List.of("reload", "pages", "info"), args[1]);

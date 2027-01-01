@@ -52,6 +52,26 @@ spawner-sell-multiplier:
     normal-format: "<green><original> <currency>"
 
 # ==============================================================================
+# SmartSpawner CoreProtect-Logging (Soft-Dependency: CoreProtect)
+# Loggt Spawner-Abbau, Platzieren/Stacken, Item-Entnahmen (Klick, Take-All,
+# Drop-All, Sell-All), Explosionen und Interaktionen nativ in CoreProtect.
+# Mit /co i: Linksklick = Block-Log, Rechtsklick = Container-/Item-Log.
+# ==============================================================================
+spawner-coreprotect:
+  enabled: true
+  # Registriert SPAWNER als CoreProtect-Container fuer Rechtsklick-Inspektion (/co i)
+  enable-inspector-right-click: true
+  log-place-and-stack: true
+  log-break-and-remove: true
+  log-explosions: true
+  log-storage-clicks: true
+  log-take-all: true
+  log-drop-all: true
+  log-sell-all: true
+  log-break-lost-items: true
+  log-interactions: true
+
+# ==============================================================================
 # PhoenixShop Multi-Page ChestShop Modul (Soft-Dependency: PhoenixShop)
 # Permissions: z. B. pluginaddoncore.chestshop.pages.3, pluginaddoncore.chestshop.pages.10
 # ==============================================================================

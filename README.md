@@ -1,7 +1,7 @@
 # 🧩 PluginAddonCore – SmartSpawner & PhoenixShop Addon-Module
 
-Willkommen in der offiziellen Dokumentation für **PluginAddonCore** (Version 1.4.1).  
-PluginAddonCore erweitert **SmartSpawner** und **PhoenixShop** auf Paper 26.2 (Java 25) um konfigurierbare Spawner-Stapellimits, Sell-Multiplikatoren mit Live-GUI-Preisen sowie mehrseitige ChestShop-Lager.
+Willkommen in der offiziellen Dokumentation für **PluginAddonCore** (Version 1.5.0).  
+PluginAddonCore erweitert **SmartSpawner** und **PhoenixShop** auf Paper 26.2 (Java 25) um konfigurierbare Spawner-Stapellimits, Sell-Multiplikatoren mit Live-GUI-Preisen, vollständiges natives CoreProtect-Logging sowie mehrseitige ChestShop-Lager.
 
 ---
 
@@ -18,6 +18,7 @@ PluginAddonCore erweitert **SmartSpawner** und **PhoenixShop** auf Paper 26.2 (J
 10. [Changelog v1.3.0](#changelog-v130)
 11. [Changelog v1.4.0](#changelog-v140)
 12. [Changelog v1.4.1](#changelog-v141)
+13. [Changelog v1.5.0](#changelog-v150)
 
 ---
 
@@ -26,6 +27,7 @@ PluginAddonCore erweitert **SmartSpawner** und **PhoenixShop** auf Paper 26.2 (J
 * **SmartSpawner-Modul (`spawner/*`):**
   * **Individuelle Stack-Limits:** Per-Player & Permission-basierte Stapellimits für Spawner (`StackLimitService`, `SpawnerStackLimitListener`).
   * **Sell-Multiplikatoren:** Konfigurierbare Basis- und Permission-Multiplikatoren beim Spawner-Verkauf (`SellMultiplierService`, `SpawnerSellMultiplierListener`) inklusive Live-Anzeige der multiplizierten Preise in der SmartSpawner-GUI per ProtocolLib (`SellPriceGuiPacketHook`, `SmartSpawnerPriceBridge`).
+  * **CoreProtect-Voll-Logging (`spawner/coreprotect/*`):** Loggt sämtliche SmartSpawner-Aktionen nativ in CoreProtect (`co_block` & `co_container`): Abbauen (einzeln & Sneak-Stack), GUI-Entfernen, Platzieren/Stacken (exakte Stückzahl), Explosionen, Interaktionen sowie alle Item-Entnahmen (Einzel-/Halb-/Stack-Klicks, Take-All, Drop-Page, Sell-All & verlorene Items bei Komplett-Abbau) inklusive `/co inspect` Rechtsklick-Container-Ansicht & Inspector-Schutz.
 * **PhoenixShop ChestShop-Modul (`chestshop/*`):**
   * **Mehrseitiges ChestShop-Lager:** Erweitert PhoenixShop-ChestShops um zusätzliche virtuelle Lagerseiten (`ChestShopPageService`, `ChestShopPageGuiManager`, `ChestShopStorageManager`, `ChestShopBufferSynchronizer`) mit nahtloser Synchronisation zur physischen Kiste.
 
@@ -41,6 +43,7 @@ PluginAddonCore erweitert **SmartSpawner** und **PhoenixShop** auf Paper 26.2 (J
 | `/pac spawner multi [Spieler]` | Zeigt den aktiven Sell-Multiplikator (Basis, Permission, Global-Boost, Effektiv) | `pluginaddoncore.spawner.admin` |
 | `/pac spawner boost <Multi> <Dauer>` | Startet einen globalen SmartSpawner-Sell-Booster (live in GUIs) | `pluginaddoncore.spawner.admin` |
 | `/pac spawner boost <status\|stop>` | Zeigt Status oder stoppt den laufenden globalen Sell-Booster | `pluginaddoncore.spawner.admin` |
+| `/pac spawner coreprotect` | Zeigt Status & aktive Logging-Kategorien der CoreProtect-Integration | `pluginaddoncore.spawner.admin` |
 | `/pac chestshop reload` | Lädt das ChestShop-Modul & Prefix neu | `pluginaddoncore.chestshop.admin` |
 | `/pac chestshop pages [Spieler]` | Zeigt die erlaubten ChestShop-Lagerseiten eines Spielers | `pluginaddoncore.chestshop.admin` |
 | `/pac chestshop info` | Zeigt Lager-Details des anvisierten ChestShops | `pluginaddoncore.chestshop.admin` |
@@ -57,7 +60,7 @@ PluginAddonCore erweitert **SmartSpawner** und **PhoenixShop** auf Paper 26.2 (J
 
 ## 2. Abhängigkeiten & Konfiguration
 
-* **Optional (`softdepend`):** `SmartSpawner`, `ProtocolLib`, `PhoenixShop`
+* **Optional (`softdepend`):** `SmartSpawner`, `ProtocolLib`, `PhoenixShop`, `CoreProtect`
 * **Konfiguration:** `plugins/PluginAddonCore/`
 
 ---
@@ -68,7 +71,7 @@ PluginAddonCore erweitert **SmartSpawner** und **PhoenixShop** auf Paper 26.2 (J
 $env:JAVA_HOME = "C:\Program Files\Java\jdk-25.0.3"
 .\gradlew.bat build --no-daemon
 ```
-Die fertige JAR liegt unter `build/libs/PluginAddonCore-1.1.1.jar`.
+Die fertige JAR liegt unter `build/libs/PluginAddonCore-1.5.0.jar`.
 
 ---
 
@@ -149,3 +152,21 @@ Die fertige JAR liegt unter `build/libs/PluginAddonCore-1.1.1.jar`.
   * Speichert `chestshops.yml` nicht mehr synchron bei jedem Trade, GUI-Close oder Trichter-Transfer auf dem Main-Thread, sondern erstellt nach 5 Sekunden einen YAML-Snapshot und schreibt asynchron atomar auf Disk (mit synchronem Flush in `onDisable()`).
 * **SmartSpawner – Off-Hand Anti-Dupe-Guard (`SpawnerStackLimitListener`):**
   * `onPlayerInteract` prüft nun sowohl Main-Hand als auch Off-Hand (`event.getHand()` / `event.getItem()`).
+
+---
+
+## Changelog v1.5.0
+
+### 🔍 Vollständiges CoreProtect-Logging für SmartSpawner
+* **Versionierung:** Plugin auf Version `1.5.0` (`+0.1.0` Minor) angehoben.
+* **Natives CoreProtect-Logging (`spawner/coreprotect/*`, kompatibel mit CoreProtect 22.x–25.x):**
+  * **Abbauen & GUI-Entfernen (`SpawnerPlayerBreakEvent`, `SpawnerRemoveEvent`):** Loggt Spawner-Abbauten (die SmartSpawner sonst über ein gecanceltes `BlockBreakEvent` vor CoreProtect verbirgt) sowohl als Block-Entfernung (`co_block`) als auch mit exakter Stack-Stückzahl (`-N spawner` in `co_container`).
+  * **Platzieren & Stacken (`SpawnerPlaceEvent`, `SpawnerStackEvent`):** Loggt Hand- und GUI-Stacking als Block-Platzierung (`co_block`) + exakte Stack-Stückzahl (`+N spawner` in `co_container`) sowie die exakte Sneak-Place-Menge ohne doppelten `co_block`-Eintrag.
+  * **Alle Item-Entnahmen (`co_container`, exakt wie normale Kisten):**
+    * **Einzel-/Halb-/Full-Stack-Klicks** im SmartSpawner Storage-GUI per exaktem Inventar-Diff (`InventoryDiffCalculator`, resistent gegen gleichzeitige Loot-Spawns, Cooldowns, Item-Pickups & volle Inventare).
+    * **Take-All (`SpawnerTakeAllEvent`):** Loggt ausschließlich die tatsächlich ins Spielerinventar verschobenen Items (auch bei teilweise vollem Inventar).
+    * **Drop-Page (`SpawnerDropAllEvent`)** & **Sell-All (`SpawnerSellEvent`)** sowie beim Komplett-Abbau ohne Auto-Sell verlorene Items.
+  * **Explosionen & Interaktionen:** Loggt zerstörte Spawner-Stacks bei `SpawnerExplodeEvent` sowie GUI-Öffnungen, XP-Claims und Spawn-Egg-Wechsel (mit Debounce).
+  * **Natives `/co inspect` (Rechtsklick = Item-/Container-Log, Linksklick = Block-Log):** Registriert `Material.SPAWNER` sauber in CoreProtects `BlockGroup.CONTAINERS` (konfigurierbar) und blockiert während aktivem `/co i` das Öffnen von SmartSpawner-GUIs, Stacken, Egg-Wechsel und Abbauen.
+* **Konfiguration & Admin-Befehl:** Neue Sektion `spawner-coreprotect` in `config.yml` (Auto-Sync via `ConfigUtil`) und neuer Status-Befehl `/pac spawner coreprotect`.
+* **Unit-Tests:** JUnit-5-Testsuite für `InventoryDiffCalculator`, `SpawnerCoreProtectConfig` und `SpawnerCoreProtectListener`-Hilfslogik ergänzt.

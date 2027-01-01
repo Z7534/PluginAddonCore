@@ -12,6 +12,9 @@ import de.Z7534.pluginAddonCore.chestshop.storage.ChestShopStorageManager;
 import de.Z7534.pluginAddonCore.command.PluginAddonCoreCommand;
 import de.Z7534.pluginAddonCore.spawner.config.SellMultiplierConfig;
 import de.Z7534.pluginAddonCore.spawner.config.StackLimitConfig;
+import de.Z7534.pluginAddonCore.spawner.coreprotect.SpawnerCoreProtectBridge;
+import de.Z7534.pluginAddonCore.spawner.coreprotect.SpawnerCoreProtectConfig;
+import de.Z7534.pluginAddonCore.spawner.coreprotect.SpawnerCoreProtectListener;
 import de.Z7534.pluginAddonCore.spawner.gui.SellPriceGuiPacketHook;
 import de.Z7534.pluginAddonCore.spawner.gui.SellPriceGuiTrackingListener;
 import de.Z7534.pluginAddonCore.spawner.listener.SpawnerSellMultiplierListener;
@@ -43,11 +46,14 @@ public final class PluginAddonCore extends JavaPlugin {
     private SellMultiplierConfig sellMultiplierConfig;
     private SellMultiplierService sellMultiplierService;
     private GlobalSellBoostManager globalSellBoostManager;
+    private SpawnerCoreProtectConfig spawnerCoreProtectConfig;
+    private SpawnerCoreProtectBridge spawnerCoreProtectBridge;
 
     private SpawnerStackLimitListener stackLimitListener;
     private SpawnerSellMultiplierListener sellMultiplierListener;
     private SellPriceGuiTrackingListener sellPriceGuiTrackingListener;
     private SellPriceGuiPacketHook sellPriceGuiPacketHook;
+    private SpawnerCoreProtectListener spawnerCoreProtectListener;
 
     // --- PhoenixShop ChestShop-Modul ---
     private PhoenixShopPrefixProvider phoenixShopPrefixProvider;
@@ -73,6 +79,7 @@ public final class PluginAddonCore extends JavaPlugin {
         this.sellMultiplierService = new SellMultiplierService(this.sellMultiplierConfig);
         this.globalSellBoostManager = new GlobalSellBoostManager(this, this.sellMultiplierConfig);
         this.sellMultiplierService.setGlobalBoostManager(this.globalSellBoostManager);
+        this.spawnerCoreProtectConfig = new SpawnerCoreProtectConfig(this);
 
         PluginManager pm = Bukkit.getPluginManager();
         if (pm.isPluginEnabled("SmartSpawner") || isSmartSpawnerPresent()) {
@@ -105,6 +112,28 @@ public final class PluginAddonCore extends JavaPlugin {
                         + sellMultiplierConfig.getCurrencySymbol() + ").");
             } else {
                 getLogger().warning("ProtocolLib wurde nicht gefunden! Die Live-GUI-Verkaufswert-Anzeige ist inaktiv (der Sell-Multiplier beim Verkaufen funktioniert trotzdem).");
+            }
+
+            if (pm.isPluginEnabled("CoreProtect") || isCoreProtectPresent()) {
+                this.spawnerCoreProtectBridge = new SpawnerCoreProtectBridge(getLogger());
+                if (this.spawnerCoreProtectBridge.isAvailable()) {
+                    this.spawnerCoreProtectBridge.setSpawnerContainerInspectEnabled(
+                            this.spawnerCoreProtectConfig.isEnabled()
+                                    && this.spawnerCoreProtectConfig.isEnableInspectorRightClick()
+                    );
+                    this.spawnerCoreProtectListener = new SpawnerCoreProtectListener(
+                            this,
+                            this.spawnerCoreProtectConfig,
+                            this.spawnerCoreProtectBridge
+                    );
+                    pm.registerEvents(this.spawnerCoreProtectListener, this);
+                    getLogger().info("SmartSpawner CoreProtect-Logging aktiviert (CoreProtect API v"
+                            + this.spawnerCoreProtectBridge.getApiVersion() + ").");
+                } else {
+                    getLogger().warning("CoreProtect wurde gefunden, aber die CoreProtect-API ist deaktiviert (api-enabled: false).");
+                }
+            } else {
+                getLogger().info("CoreProtect wurde nicht gefunden – das SmartSpawner CoreProtect-Logging ist inaktiv.");
             }
         } else {
             getLogger().warning("SmartSpawner wurde nicht gefunden! Die Spawner-Module sind inaktiv.");
@@ -165,6 +194,8 @@ public final class PluginAddonCore extends JavaPlugin {
                     this.sellMultiplierConfig,
                     this.sellMultiplierService,
                     this.globalSellBoostManager,
+                    this.spawnerCoreProtectConfig,
+                    this.spawnerCoreProtectBridge,
                     this.chestShopConfig,
                     this.chestShopPageService,
                     this.chestShopStorageManager
@@ -204,6 +235,15 @@ public final class PluginAddonCore extends JavaPlugin {
         }
 
         // SmartSpawner-Modul sauber deregistrieren
+        if (this.spawnerCoreProtectListener != null) {
+            HandlerList.unregisterAll(this.spawnerCoreProtectListener);
+            this.spawnerCoreProtectListener.clearState();
+            this.spawnerCoreProtectListener = null;
+        }
+        if (this.spawnerCoreProtectBridge != null) {
+            this.spawnerCoreProtectBridge.shutdown();
+            this.spawnerCoreProtectBridge = null;
+        }
         if (this.sellPriceGuiPacketHook != null) {
             this.sellPriceGuiPacketHook.unregister();
             this.sellPriceGuiPacketHook = null;
@@ -232,6 +272,18 @@ public final class PluginAddonCore extends JavaPlugin {
         }
         if (this.sellMultiplierConfig != null) {
             this.sellMultiplierConfig.load();
+        }
+        if (this.spawnerCoreProtectConfig != null) {
+            this.spawnerCoreProtectConfig.load();
+        }
+        if (this.spawnerCoreProtectBridge != null && this.spawnerCoreProtectConfig != null) {
+            this.spawnerCoreProtectBridge.setSpawnerContainerInspectEnabled(
+                    this.spawnerCoreProtectConfig.isEnabled()
+                            && this.spawnerCoreProtectConfig.isEnableInspectorRightClick()
+            );
+        }
+        if (this.spawnerCoreProtectListener != null) {
+            this.spawnerCoreProtectListener.clearState();
         }
         if (this.stackLimitListener != null) {
             this.stackLimitListener.clearCooldowns();
@@ -273,6 +325,23 @@ public final class PluginAddonCore extends JavaPlugin {
         } catch (ClassNotFoundException e) {
             return false;
         }
+    }
+
+    private boolean isCoreProtectPresent() {
+        try {
+            Class.forName("net.coreprotect.CoreProtect");
+            return true;
+        } catch (ClassNotFoundException e) {
+            return false;
+        }
+    }
+
+    public SpawnerCoreProtectConfig getSpawnerCoreProtectConfig() {
+        return spawnerCoreProtectConfig;
+    }
+
+    public SpawnerCoreProtectBridge getSpawnerCoreProtectBridge() {
+        return spawnerCoreProtectBridge;
     }
 
     public StackLimitConfig getStackLimitConfig() {

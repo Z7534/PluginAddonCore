@@ -5,7 +5,7 @@ version: '${version}'
 main: de.Z7534.pluginAddonCore.PluginAddonCore
 api-version: '26.2'
 load: POSTWORLD
-softdepend: [ SmartSpawner, ProtocolLib, PhoenixShop ]
+softdepend: [ SmartSpawner, ProtocolLib, PhoenixShop, CoreProtect ]
 
 authors: [ Z7534 ]
 
